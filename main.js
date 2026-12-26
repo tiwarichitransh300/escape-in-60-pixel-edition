@@ -1,4 +1,4 @@
-import {Game,EMOJI,DIFFICULTIES} from './game.js';import {AudioFX} from './audio.js';import {Leaderboard} from './leaderboard.js';
+import {Game,EMOJI,DIFFICULTIES} from './game.js';import {AudioFX} from './audio.js';import {Leaderboard,topPlayers} from './leaderboard.js';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];const audio=new AudioFX(),leaderboard=new Leaderboard();let selected='orb',game=null,lastRun=null,toastTimer;
 const characters=[['orb','NEON ORB'],['basket','BASKETBALL'],['football','FOOTBALL'],['smiley','SMILEY'],['robot','ROBOT'],['ufo','UFO'],['custom','GLOW ORB']];
 function screen(id){$$('.screen').forEach(s=>s.classList.toggle('active',s.id===id));window.scrollTo({top:0,behavior:'smooth'})}
@@ -76,24 +76,75 @@ async function finishRun(run){
     return;
   }
   $('#rankNote').textContent='Saving your escape…';
-  const mode=await leaderboard.submit(run);
-  const rank=await leaderboard.rank(run);
-  $('#rankNote').textContent=mode==='global'?(rank?`GLOBAL RANK: #${rank}`:'Run submitted to the global leaderboard.'):(rank?`LOCAL RANK: #${rank} · This device only.`:'Saved to this device’s local leaderboard.');
+  try{
+    const source=await leaderboard.submit(run);
+    const ranks=await leaderboard.ranks(run,source);
+    if(lastRun!==run)return;
+    const label=source==='global'?'GLOBAL':'LOCAL';
+    const personal=[];
+    if(ranks?.overall)personal.push(`Overall #${ranks.overall}`);
+    if(ranks?.difficulty)personal.push(`${DIFFICULTIES[run.difficulty].label} #${ranks.difficulty}`);
+    $('#rankNote').textContent=personal.length
+      ? `${label} · Your best ranks · ${personal.join(' · ')}`
+      : `Escape saved to the ${label.toLowerCase()} leaderboard.`;
+  }catch{
+    if(lastRun===run)$('#rankNote').textContent='Could not save your escape. Check browser storage.';
+  }
 }
+
+let activeBoard='overall',boardRecords=[],scoreRequest=0;
+$('#resultBoard').addEventListener('click',renderLeaderboard);
+$$('[data-board]').forEach(button=>button.addEventListener('click',()=>{
+  activeBoard=button.dataset.board;
+  drawScores();
+}));
+
 async function renderLeaderboard(){
+  activeBoard='overall';
   screen('leaderboard');
-  $('#leaderMode').textContent=leaderboard.mode();
-  $('#leaderDisclaimer').textContent=leaderboard.remote
-    ? 'Shared leaderboard · scores submitted to Supabase.'
-    : 'Local leaderboard · stored in this browser only.';
-  $('#resetLeaderboard').hidden=leaderboard.remote;
   await refreshScores();
 }
 
 async function refreshScores(){
-  const rows=await leaderboard.getTop();
-  $('#resetLeaderboard').disabled=!rows.length;
-  $('#leaderRows').innerHTML=rows.length?rows.map((r,i)=>`<tr><td class="${i<3?'rank-medal':''}">${String(i+1).padStart(2,'0')}</td><td>${escapeHtml(r.nickname)}</td><td>${EMOJI[r.character]||'🟣'}</td><td>${(r.elapsed_ms/1000).toFixed(1)}s</td><td>${r.moves}</td></tr>`).join(''):'<tr><td colspan="5" class="empty-row">No escape records yet. Be the first.</td></tr>';
+  const request=++scoreRequest;
+  boardRecords=[];
+  drawScores();
+  $('#leaderRows').innerHTML='<tr><td class="empty-row" colspan="5">Loading scores…</td></tr>';
+  $('#resetLeaderboard').hidden=leaderboard.remote;
+  $('#earlierScores').hidden=true;
+  const {source,records}=await leaderboard.scores();
+  if(request!==scoreRequest)return;
+  boardRecords=records;
+  $('#leaderMode').textContent=source==='global'?'GLOBAL RANKING':'LOCAL DEMO';
+  $('#leaderDisclaimer').textContent=source==='global'?'Shared leaderboard · Top 10 players'
+    : leaderboard.remote?'Shared ranking unavailable. Showing scores from this browser.'
+    : 'Top 10 players · Saved in this browser only';
+  const earlier=records.filter(r=>r.completed&&!r.difficulty);
+  $('#earlierScores').hidden=!earlier.length;
+  $('#earlierScores').open=false;
+  $('#earlierRows').innerHTML=earlier.map(r=>
+    `<li>${escapeHtml(r.nickname)} · ${(r.elapsed_ms/1000).toFixed(3)}s · ${Number(r.moves)} moves</li>`
+  ).join('');
+  $('#resetLeaderboard').disabled=!records.length;
+  drawScores();
+}
+
+function drawScores(){
+  const rows=topPlayers(boardRecords,activeBoard);
+  for(const button of $$('[data-board]')){
+    button.setAttribute('aria-pressed',String(button.dataset.board===activeBoard));
+  }
+  $('#rankingRule').textContent=activeBoard==='overall'
+    ? 'Tough ranks above Medium, then Easy. Fastest time wins within each mode. Fewer moves break ties.'
+    : `Best ${DIFFICULTIES[activeBoard].label} escape per player. Fastest time wins. Fewer moves break ties.`;
+  $('#leaderRows').innerHTML=rows.length?rows.map((r,i)=>`
+    <tr>
+      <td class="${i<3?'rank-medal':''}">${String(i+1).padStart(2,'0')}</td>
+      <td><span class="board-avatar">${EMOJI[r.character]||'🟣'}</span>${escapeHtml(r.nickname)}</td>
+      <td><span class="board-mode ${r.difficulty}">${DIFFICULTIES[r.difficulty].label}</span></td>
+      <td>${(r.elapsed_ms/1000).toFixed(3)}s</td>
+      <td>${Number(r.moves)}</td>
+    </tr>`).join(''):'<tr><td colspan="5" class="empty-row">No escapes yet. Be the first.</td></tr>';
 }
 
 const resetDialog=$('#resetDialog');
@@ -138,9 +189,9 @@ $('#mazeCanvas').addEventListener('pointerdown',e=>{swipeStart={x:e.clientX,y:e.
 $('#mazeCanvas').addEventListener('pointerup',e=>{if(!swipeStart||!game?.active)return;const dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y;swipeStart=null;if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;if(Math.abs(dx)>Math.abs(dy))game.move(dx>0?1:-1,0);else game.move(0,dy>0?1:-1)});
 
 // Local organiser panel. This is intentionally not represented as secure/global admin auth.
-function renderAdmin(){const rows=leaderboard.localAdminRecords();$('#adminSummary').textContent=`${rows.length} LOCAL RECORD${rows.length===1?'':'S'} · THIS BROWSER ONLY`;$('#adminRecords').innerHTML=rows.length?rows.map((r,i)=>`<div class="admin-record"><span><b>#${i+1} ${escapeHtml(r.nickname)}</b><br>${(r.elapsed_ms/1000).toFixed(1)}s · ${r.moves} moves · ${escapeHtml(r.character||'orb')}</span><button data-delete-record="${i}" type="button">DELETE</button></div>`).join(''):'<p>No local records to manage.</p>';$$('[data-delete-record]').forEach(b=>b.addEventListener('click',()=>{if(confirm('Delete this local score?')){leaderboard.deleteLocal(Number(b.dataset.deleteRecord));renderAdmin();toast('Local record deleted')}}))}
+function renderAdmin(){const rows=leaderboard.localAdminRecords();$('#adminSummary').textContent=`${rows.length} LOCAL RECORD${rows.length===1?'':'S'} · THIS BROWSER ONLY`;$('#adminRecords').innerHTML=rows.length?rows.map((r,i)=>`<div class="admin-record"><span><b>#${i+1} ${escapeHtml(r.nickname)}</b><br>${(r.elapsed_ms/1000).toFixed(1)}s · ${escapeHtml(r.difficulty||'Unclassified')} · ${r.moves} moves · ${escapeHtml(r.character||'orb')}</span><button data-delete-record="${i}" type="button">DELETE</button></div>`).join(''):'<p>No local records to manage.</p>';$$('[data-delete-record]').forEach(b=>b.addEventListener('click',()=>{if(confirm('Delete this local score?')){leaderboard.deleteLocal(Number(b.dataset.deleteRecord));renderAdmin();toast('Local record deleted')}}))}
 function openAdmin(){const pin=prompt('Organiser PIN (default: CHANGE-ME; change it in js/main.js before the event):');if(pin===null)return;if(pin!==(window.ESCAPE60_ADMIN_PIN||'CHANGE-ME')){toast('Incorrect organiser PIN');return}renderAdmin();$('#adminModal').classList.add('open')}
 window.addEventListener('keydown',e=>{if(e.shiftKey&&(e.altKey||e.ctrlKey)&&e.key.toLowerCase()==='a'){e.preventDefault();openAdmin()}});
 $('#closeAdmin').addEventListener('click',()=>$('#adminModal').classList.remove('open'));
 $('#resetRecords').addEventListener('click',()=>{if(confirm('Permanently clear ALL local leaderboard records in this browser?')){leaderboard.clearLocal();renderAdmin();toast('Local leaderboard cleared')}});
-$('#exportRecords').addEventListener('click',()=>{const rows=leaderboard.exportLocal();const csv=['nickname,character,elapsed_ms,moves,created_at',...rows.map(r=>[r.nickname,r.character,r.elapsed_ms,r.moves,r.created_at].map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='escape-in-60-local-leaderboard.csv';a.click();URL.revokeObjectURL(url)});
+$('#exportRecords').addEventListener('click',()=>{const rows=leaderboard.exportLocal();const csv=['nickname,character,difficulty,elapsed_ms,moves,created_at',...rows.map(r=>[r.nickname,r.character,r.difficulty,r.elapsed_ms,r.moves,r.created_at].map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='escape-in-60-local-leaderboard.csv';a.click();URL.revokeObjectURL(url)});

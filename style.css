@@ -133,6 +133,44 @@
 #resetLeaderboard { min-height: 44px; padding: 10px 14px; }
 #resetLeaderboard:disabled { opacity: .55; cursor: default; box-shadow: none; }
 #leaderDisclaimer { font-size: 11px; color: var(--lav); }
+#leaderboard .leader-tabs { gap: 12px; flex-wrap: wrap; }
+.board-picker { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; }
+.board-picker button {
+  min-height: 44px;
+  padding: 8px 15px;
+  background: var(--panel-2);
+  border: 2px solid var(--line);
+  color: var(--ink);
+  font: bold 13px 'Silkscreen', monospace;
+  text-transform: uppercase;
+}
+.board-picker button:hover { border-color: var(--cyan); }
+.board-picker button[aria-pressed=true] { background: var(--yellow); border-color: var(--yellow); color: var(--bg); box-shadow: 3px 3px 0 #080d1b; }
+.board-picker button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.board-avatar { margin-right: 10px; }
+.board-mode { font: 12px 'Silkscreen', monospace; text-transform: uppercase; }
+.board-mode.easy { color: var(--cyan); }
+.board-mode.medium { color: var(--yellow); }
+.board-mode.tough { color: #ff90a2; }
+#leaderboard td:nth-child(4), #leaderboard td:nth-child(5) { font-size: 14px; }
+#leaderboard .empty-row { text-align: center; color: var(--lav); padding: 32px 8px; }
+#rankingRule { min-height: 2.6em; line-height: 1.5; }
+#earlierScores { max-width: 1050px; margin: 20px auto; font-size: 13px; color: var(--lav); }
+#earlierScores summary { cursor: pointer; color: var(--cyan); }
+#earlierRows { padding: 0; list-style: none; line-height: 1.9; }
+#resultBoard { margin-top: 4px; }
+@media (max-width: 700px) {
+  #leaderboard .leader-tabs { padding: 12px 8px; }
+  .board-picker { width: 100%; gap: 4px; }
+  .board-picker button { padding: 7px 2px; font-size: clamp(9px, 2.7vw, 12px); }
+  #leaderboard table { min-width: 0; }
+  #leaderboard th { font-size: 9px; padding: 11px 4px; }
+  #leaderboard td, #leaderboard td:nth-child(4), #leaderboard td:nth-child(5) { font-size: 11px; padding: 12px 4px; }
+  #leaderboard td:nth-child(2) { overflow-wrap: anywhere; }
+  .board-mode { font-size: 10px; }
+  .board-avatar { display: none; }
+  #rankingRule { font-size: 12px; min-height: 4.5em; }
+}
 #resetDialog {
   width: min(430px, 92vw);
   background: var(--panel);

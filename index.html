@@ -8,7 +8,7 @@
 <header class="topbar"><a class="brand" href="#home" aria-label="Escape in 60 home"><span class="brand-mark">E<span>60</span></span><span>MLSC <b>/</b> MAKEATHON 9.0</span></a><div class="top-actions"><span class="event-pill"><i></i> PIXEL EDITION</span><button class="icon-btn" id="soundToggle" aria-label="Toggle sound" title="Toggle sound">♫</button></div></header>
 <main>
 <section class="screen active" id="home"><div class="hero-grid"><div class="hero-copy"><div class="eyebrow"><span class="eyebrow-line"></span> MLSC PRESENTS · MAKEATHON 9.0</div><h1>ESCAPE<br><span>IN 60.</span></h1><p class="hero-sub">Collect the keys. Escape the maze.<br><strong>Beat the clock.</strong></p><div class="hero-actions"><button class="btn btn-primary" id="playBtn">PLAY NOW <span>↗</span></button><button class="btn btn-ghost" id="howBtn">HOW TO PLAY <span>＋</span></button></div><button class="text-link" id="leaderBtn">VIEW LEADERBOARD <span>→</span></button><div class="hero-meta"><span><b>60</b> SECONDS</span><span class="meta-divider"></span><span><b>01</b> CHANCE TO ESCAPE</span></div></div><div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="maze-preview"><div class="maze-lines"></div><div class="preview-player">●</div><div class="preview-key">⚿</div><div class="preview-exit">↗</div></div><div class="art-label label-top">FIND YOUR WAY OUT</div><div class="art-label label-bottom">NO MAP. NO SECOND CHANCE.</div><div class="art-coordinate">18° 32' N<br>73° 51' E</div></div></div><div class="ticker"><span>THINK FAST</span><b>✳</b><span>MOVE SMART</span><b>✳</b><span>ESCAPE FASTER</span><b>✳</b><span>THINK FAST</span><b>✳</b><span>MOVE SMART</span></div></section>
-<section class="screen" id="setup"><div class="section-head"><button class="back-btn" data-screen="home">← BACK</button><div class="eyebrow">01 / PLAYER SETUP · COMPETITION MODE</div><h2>MAKE YOUR<br><span>ENTRANCE.</span></h2><p>Pick a runner, enter your name and choose a difficulty.</p></div><div class="setup-layout"><div class="panel character-panel"><div class="panel-head"><span>SELECT YOUR RUNNER</span><small>01 - 07</small></div><div class="character-grid" id="characterGrid"></div><div class="selected-character"><div id="selectedPreview">🟣</div><div><small>YOUR CHARACTER</small><strong id="selectedName">NEON ORB</strong></div><span class="selected-check">✓</span></div><div class="setup-tip"><span>✳</span><p>Every runner moves at the same speed. Choose your favorite.</p></div></div><div class="panel name-panel"><div class="panel-head"><span>PLAYER ID</span><small>KEEP IT SHORT</small></div><label for="nickname">YOUR NICKNAME</label><input id="nickname" maxlength="16" autocomplete="nickname" placeholder="e.g. maze_runner"/><div class="input-note"><span>↳</span> 3–16 characters · letters, numbers, _ and -</div>
+<section class="screen" id="setup"><div class="section-head"><button class="back-btn" data-screen="home">← BACK</button><div class="eyebrow">01 / PLAYER SETUP · COMPETITION MODE</div><h2>MAKE YOUR<br><span>ENTRANCE.</span></h2><p>Pick a runner, enter your name and choose a difficulty.</p></div><div class="setup-layout"><div class="panel character-panel"><div class="panel-head"><span>SELECT YOUR RUNNER</span><small>01 - 07</small></div><div class="character-grid" id="characterGrid"></div><div class="selected-character"><div id="selectedPreview">🟣</div><div><small>YOUR CHARACTER</small><strong id="selectedName">NEON ORB</strong></div><span class="selected-check">✓</span></div><div class="setup-tip"><span>✳</span><p>Every runner moves at the same speed. Choose your favorite.</p></div></div><div class="panel name-panel"><div class="panel-head"><span>PLAYER ID</span><small>KEEP IT SHORT</small></div><label for="nickname">YOUR NICKNAME</label><input id="nickname" maxlength="16" autocomplete="nickname" placeholder="e.g. maze_runner"/><div class="input-note"><span>↳</span> 3–16 characters · letters, numbers, _ and -<br>Use the same nickname to track personal bests.</div>
   <fieldset class="difficulty" aria-describedby="bonusHint">
     <legend>DIFFICULTY</legend>
     <div class="difficulty-options">
@@ -20,18 +20,45 @@
   </fieldset>
   <button class="btn btn-primary btn-wide" id="startBtn">ENTER THE MAZE <span>↗</span></button><div class="run-options"><span id="mazeSize">19 × 19 MAZE</span><button type="button" id="musicToggle" aria-pressed="true">MUSIC ON</button></div></div></div></section>
 <section class="screen" id="game"><div class="game-top"><div><div class="eyebrow"><span id="gameDifficulty"></span><span class="live-dot"></span></div><div class="game-player"><span id="gameAvatar">🟣</span><strong id="gameNickname">PLAYER</strong></div></div><div class="timer-wrap"><small>TIME REMAINING</small><div class="timer" id="timer">60<span>.0</span></div></div><div class="game-stats"><div><small>MOVES</small><strong id="moveCount">000</strong></div><div><small>KEYS</small><strong id="keyStatus" aria-live="polite"></strong></div></div><button class="icon-btn game-sound" id="gameSound" aria-label="Toggle sound">♫</button></div><div class="game-layout"><div class="maze-frame"><div class="maze-topline"><span id="exitStatus">EXIT LOCKED</span><span id="timeBonus" role="status"></span><span id="mazeSeed">RUN - 001</span></div><canvas id="mazeCanvas" aria-label="Maze game. Use arrow keys or WASD to move."></canvas><div class="maze-bottomline"><span><i class="legend-player"></i> YOU</span><span><i class="legend-key">◆</i> KEY</span><span><i class="legend-exit">↗</i> EXIT</span><span class="map-hint">EXIT PING ENABLED</span></div></div><aside class="game-aside"><div class="objective-card"><div class="objective-icon">⌁</div><small>MISSION OBJECTIVE</small><h3>Find the<br>way out.</h3><ol><li class="active" id="objective1"><b>01</b><span id="keyObjective">Collect 1 key</span></li><li id="objective2"><b>02</b><span>Unlock the portal</span></li><li id="objective3"><b>03</b><span>Make your escape</span></li></ol></div><div class="control-card"><small>CONTROLS</small><div class="key-controls"><kbd>↑</kbd><div><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div></div><span>OR USE WASD</span><p>Mobile? Use the directional pad below.</p></div><button class="btn btn-ghost btn-wide" id="quitBtn">↶ QUIT RUN</button></aside></div><div class="mobile-controls" aria-label="Touch controls"><button data-dir="up" aria-label="Move up">▲</button><div><button data-dir="left" aria-label="Move left">◀</button><button data-dir="down" aria-label="Move down">▼</button><button data-dir="right" aria-label="Move right">▶</button></div></div></section>
-<section class="screen" id="result"><div class="result-card"><div class="result-emblem" id="resultEmblem">✦</div><div class="eyebrow" id="resultEyebrow">MISSION COMPLETE</div><h2 id="resultTitle">YOU<br><span>ESCAPED.</span></h2><p id="resultMessage">The maze didn't stand a chance.</p><div class="result-stats"><div><small>TIME TAKEN</small><strong id="resultTime">00.0s</strong></div><div><small>TOTAL MOVES</small><strong id="resultMoves">000</strong></div><div><small>YOUR SCORE</small><strong id="resultScore">-</strong></div></div><p class="rank-note" id="rankNote">Your run has been recorded locally.</p><div class="result-actions"><button class="btn btn-primary" id="againBtn">PLAY AGAIN ↗</button><button class="btn btn-ghost" id="homeBtn">BACK TO HOME</button></div></div></section>
-<section class="screen" id="leaderboard"><div class="section-head leaderboard-head"><button class="back-btn" data-screen="home">← BACK</button><div class="eyebrow">MAKEATHON 9.0 · THE HALL OF ESCAPE</div><h2>TOP <span>RUNNERS.</span></h2><p>Fastest escapes. Fewest moves. Bragging rights.</p></div><div class="leader-panel"><div class="leader-tabs"><span>TOP 10 · FASTEST TIME WINS</span><span class="local-badge" id="leaderMode">LOCAL DEMO</span></div><div class="leader-table-wrap"><table><thead><tr><th>RANK</th><th>PLAYER</th><th>AVATAR</th><th>TIME</th><th>MOVES</th></tr></thead><tbody id="leaderRows"><tr><td colspan="5" class="empty-row">No escape records yet. Be the first.</td></tr></tbody></table></div>
+<section class="screen" id="result"><div class="result-card"><div class="result-emblem" id="resultEmblem">✦</div><div class="eyebrow" id="resultEyebrow">MISSION COMPLETE</div><h2 id="resultTitle">YOU<br><span>ESCAPED.</span></h2><p id="resultMessage">The maze didn't stand a chance.</p><div class="result-stats"><div><small>TIME TAKEN</small><strong id="resultTime">00.0s</strong></div><div><small>TOTAL MOVES</small><strong id="resultMoves">000</strong></div><div><small>YOUR SCORE</small><strong id="resultScore">-</strong></div></div><p class="rank-note" id="rankNote">Your run has been recorded locally.</p><button class="text-link" id="resultBoard">VIEW LEADERBOARD →</button><div class="result-actions"><button class="btn btn-primary" id="againBtn">PLAY AGAIN ↗</button><button class="btn btn-ghost" id="homeBtn">BACK TO HOME</button></div></div></section>
+<section class="screen" id="leaderboard">
+  <div class="section-head leaderboard-head">
+    <button class="back-btn" data-screen="home">← BACK</button>
+    <div class="eyebrow">MAKEATHON 9.0 · THE HALL OF ESCAPE</div>
+    <h2>TOP <span>RUNNERS.</span></h2>
+    <p id="rankingRule">Tough ranks above Medium, then Easy. Fastest time wins within each mode. Fewer moves break ties.</p>
+  </div>
+  <div class="leader-panel">
+    <div class="leader-tabs">
+      <div class="board-picker" role="group" aria-label="Leaderboard difficulty">
+        <button data-board="overall" aria-pressed="true">Overall</button>
+        <button data-board="easy" aria-pressed="false">Easy</button>
+        <button data-board="medium" aria-pressed="false">Medium</button>
+        <button data-board="tough" aria-pressed="false">Tough</button>
+      </div>
+      <span class="local-badge" id="leaderMode">LOCAL DEMO</span>
+    </div>
+    <div class="leader-table-wrap">
+      <table aria-label="Top ten escapes" aria-describedby="rankingRule">
+        <thead><tr><th>RANK</th><th>PLAYER</th><th>MODE</th><th>TIME</th><th>MOVES</th></tr></thead>
+        <tbody id="leaderRows" aria-live="polite"></tbody>
+      </table>
+    </div>
   <div class="leader-foot">
     <button class="btn btn-danger" id="resetLeaderboard" aria-haspopup="dialog" hidden>RESET LEADERBOARD</button>
     <button class="text-link" id="leaderPlay">TAKE YOUR SHOT →</button>
   </div>
 </div>
 <p class="leader-disclaimer" id="leaderDisclaimer" role="status"></p>
+<details id="earlierScores" hidden>
+  <summary>Earlier scores without a difficulty</summary>
+  <p>These runs are saved here and excluded from the rankings.</p>
+  <ul id="earlierRows"></ul>
+</details>
 </section>
 <dialog id="resetDialog" aria-labelledby="resetTitle" aria-describedby="resetDescription">
   <h3 id="resetTitle">Reset leaderboard?</h3>
-  <p id="resetDescription">This permanently deletes every score saved in this browser, including scores outside the top 10.</p>
+  <p id="resetDescription">This permanently deletes every score across all modes in this browser, including scores outside the top 10.</p>
   <div class="reset-actions">
     <button class="btn btn-ghost" id="cancelReset" autofocus>CANCEL</button>
     <button class="btn btn-danger" id="confirmReset">CLEAR SCORES</button>

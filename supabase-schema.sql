@@ -11,13 +11,37 @@ create table if not exists public.runs (
   completed boolean not null default false,
   created_at timestamptz not null default now()
 );
-create index if not exists runs_leaderboard_idx on public.runs (elapsed_ms asc, moves asc) where completed = true;
+-- NULL is reserved for historical runs whose difficulty was never recorded.
+alter table public.runs add column if not exists difficulty text
+  check (difficulty in ('easy','medium','tough'));
+create index if not exists runs_personal_best_idx on public.runs
+  (difficulty, lower(nickname), elapsed_ms, moves) where completed = true;
 alter table public.runs enable row level security;
 -- Public visitors can only read completed runs. No client insert/update/delete policies.
 drop policy if exists "Public can read completed runs" on public.runs;
 create policy "Public can read completed runs" on public.runs for select using (completed = true);
 revoke insert, update, delete on public.runs from anon, authenticated;
 grant select on public.runs to anon, authenticated;
+
+-- PostgreSQL 15+. Respect the caller's RLS policies. Deduplicate before
+-- limiting results so repeated attempts cannot fill a mode's top ten.
+create or replace view public.leaderboard_best with (security_invoker = true) as
+with personal as (
+  select distinct on (difficulty, lower(nickname))
+    nickname, character, difficulty, elapsed_ms, moves, completed
+  from public.runs
+  where completed and difficulty is not null
+  order by difficulty, lower(nickname), elapsed_ms, moves, created_at desc, id
+), ranked as (
+  select *, row_number() over (
+    partition by difficulty order by elapsed_ms, moves, lower(nickname) collate "C"
+  ) as place
+  from personal
+)
+select nickname, character, difficulty, elapsed_ms, moves, completed
+from ranked where place <= 10;
+grant select on public.leaderboard_best to anon, authenticated;
 -- IMPORTANT: score submission must be done by a Supabase Edge Function using the
 -- service role key stored server-side. Never put service_role in browser code.
 -- Validate a server-issued run token / maze seed and replay or verify the route.
+-- Verify and store the server-issued difficulty with each completed run.

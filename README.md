@@ -46,8 +46,24 @@ walls while distant corridors dim. Keys and the portal stay visible.
 
 Collect the gold keys in any order. Each key adds its bonus to the remaining
 time once. When the portal opens, step onto it before the timer reaches zero.
-The score shows the milliseconds left at escape. The leaderboard ranks wins
-across all modes by actual elapsed time, then by fewest moves.
+The score shows the milliseconds left at escape. The leaderboard ranks
+successful escapes by difficulty and elapsed time.
+
+### Rankings
+
+- **Overall** puts every Tough escape ahead of Medium, then Easy. A 65-second
+  Tough win outranks a 20-second Easy win.
+- **Easy**, **Medium** and **Tough** each show that mode's best escapes.
+- Each board shows ten unique players. Within a mode, the fastest time in
+  milliseconds wins. Fewer moves break time ties. Identical results are
+  ordered alphabetically by nickname.
+- Use one nickname per player. Capitalization does not matter. Two people
+  using the same nickname share a place. Result screens show personal ranks
+  when the player is in the overall or current mode's top ten.
+
+The browser retains up to 100 classified wins, protecting each mode's top
+ten. Older local records without a difficulty stay under **Earlier scores**
+and do not compete. Reset clears every mode and this earlier history.
 
 ## Tests
 
@@ -64,9 +80,13 @@ Without Supabase credentials, the leaderboard is **LOCAL DEMO** and is stored in
 
 To enable a shared leaderboard, configure a Supabase project and a server-side `submit-run` Edge Function that validates runs and enforces admin authorization. Never put a Supabase service-role key in browser code. The included `supabase-schema.sql` is a starting schema, not a complete anti-cheat system.
 
-For existing deployments, update the database's 60,000 ms limit to 76,000 ms
-and verify earned bonuses in the server-side run validator. The Edge Function
-is external to this repository.
+For shared rankings, the sample schema targets PostgreSQL 15 or later. It
+adds a nullable `difficulty` column for compatibility with historical rows
+and a `leaderboard_best` view that returns up to ten players per mode.
+Existing databases with a 60,000 ms limit also need their constraint updated
+to 76,000 ms. The external `submit-run` Edge Function must verify the submitted
+difficulty against the issued run, check earned bonuses, and save the verified
+`easy`, `medium` or `tough` value. Unclassified records are omitted from the view.
 
 The organiser panel opens with the keyboard shortcut `Ctrl + Shift + A` (or `⌘ + Shift + A` on Mac). Set `window.ESCAPE60_ADMIN_PIN` before `js/main.js` if you want a custom local organiser PIN. The default is `CHANGE-ME` and must be changed before use. This local PIN is only a convenience gate, not secure authentication.
 

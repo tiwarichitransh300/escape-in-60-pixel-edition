@@ -78,7 +78,39 @@ async function finishRun(run){
   const rank=await leaderboard.rank(run);
   $('#rankNote').textContent=mode==='global'?(rank?`GLOBAL RANK: #${rank}`:'Run submitted to the global leaderboard.'):(rank?`LOCAL RANK: #${rank} · This device only.`:'Saved to this device’s local leaderboard.');
 }
-async function renderLeaderboard(){screen('leaderboard');$('#leaderMode').textContent=leaderboard.mode();$('#leaderDisclaimer').textContent=leaderboard.remote?'Shared leaderboard · scores submitted to Supabase.':'Temporary local leaderboard · stored on this device only.';const rows=await leaderboard.getTop();$('#leaderRows').innerHTML=rows.length?rows.map((r,i)=>`<tr><td class="${i<3?'rank-medal':''}">${String(i+1).padStart(2,'0')}</td><td>${escapeHtml(r.nickname)}</td><td>${EMOJI[r.character]||'🟣'}</td><td>${(r.elapsed_ms/1000).toFixed(1)}s</td><td>${r.moves}</td></tr>`).join(''):'<tr><td colspan="5" class="empty-row">No escape records yet. Be the first.</td></tr>'}
+async function renderLeaderboard(){
+  screen('leaderboard');
+  $('#leaderMode').textContent=leaderboard.mode();
+  $('#leaderDisclaimer').textContent=leaderboard.remote
+    ? 'Shared leaderboard · scores submitted to Supabase.'
+    : 'Local leaderboard · stored in this browser only.';
+  $('#resetLeaderboard').hidden=leaderboard.remote;
+  await refreshScores();
+}
+
+async function refreshScores(){
+  const rows=await leaderboard.getTop();
+  $('#resetLeaderboard').disabled=!rows.length;
+  $('#leaderRows').innerHTML=rows.length?rows.map((r,i)=>`<tr><td class="${i<3?'rank-medal':''}">${String(i+1).padStart(2,'0')}</td><td>${escapeHtml(r.nickname)}</td><td>${EMOJI[r.character]||'🟣'}</td><td>${(r.elapsed_ms/1000).toFixed(1)}s</td><td>${r.moves}</td></tr>`).join(''):'<tr><td colspan="5" class="empty-row">No escape records yet. Be the first.</td></tr>';
+}
+
+const resetDialog=$('#resetDialog');
+$('#resetLeaderboard').addEventListener('click',()=>resetDialog.showModal());
+$('#cancelReset').addEventListener('click',()=>resetDialog.close());
+$('#confirmReset').addEventListener('click',async()=>{
+  if(leaderboard.remote||!resetDialog.open)return;
+  try{
+    leaderboard.clearLocal();
+  }catch{
+    resetDialog.close();
+    $('#leaderDisclaimer').textContent='Could not clear scores. Check your browser storage settings.';
+    return;
+  }
+  resetDialog.close();
+  await refreshScores();
+  $('#leaderDisclaimer').textContent='Leaderboard reset. All scores in this browser have been cleared.';
+  $('#leaderPlay').focus();
+});
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('#playBtn').addEventListener('click',startSetup);$('#howBtn').addEventListener('click',()=>$('#howModal').classList.add('open'));$('#closeHow').addEventListener('click',()=>$('#howModal').classList.remove('open'));$('#gotIt').addEventListener('click',()=>{$('#howModal').classList.remove('open');startSetup()});$('#leaderBtn').addEventListener('click',renderLeaderboard);$('#leaderPlay').addEventListener('click',startSetup);$('#startBtn').addEventListener('click',startGame);$('#nickname').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});$('#quitBtn').addEventListener('click',()=>{if(game){game.destroy();game=null}screen('home')});$('#againBtn').addEventListener('click',startSetup);$('#homeBtn').addEventListener('click',()=>screen('home'));$$('[data-screen]').forEach(b=>b.addEventListener('click',()=>screen(b.dataset.screen)));
 function toggleSound(){audio.setEnabled(!audio.enabled);const label=audio.enabled?'♫':'♪';$('#soundToggle').textContent=label;$('#gameSound').textContent=label;toast(audio.enabled?'Sound on':'Sound muted')}$('#soundToggle').addEventListener('click',toggleSound);$('#gameSound').addEventListener('click',toggleSound);

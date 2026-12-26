@@ -38,7 +38,7 @@ function play(t, mode) {
   };
 }
 
-for (const [mode, bonuses] of Object.entries({easy: [0], medium: [15, 0], tough: [15, 8, 5]})) {
+for (const [mode, bonuses] of Object.entries({easy: [0], medium: [8, 0], tough: [8, 5, 3]})) {
   const count = bonuses.length;
   test(`${mode} generates ${count} distinct reachable key(s) away from spawn and exit`, () => {
     for (let i = 0; i < 50; i++) {
@@ -106,12 +106,12 @@ test('an expired run cannot collect another bonus between frames', t => {
   const run = play(t, 'tough');
   run.step(1);
   run.step(1);
-  run.step(1, 73000); // Exactly at the extended deadline
+  run.step(1, 66000); // Exactly at the extended deadline
   run.frame();
   assert.equal(run.results.length, 1);
   assert.equal(run.results[0].won, false);
   assert.equal(run.results[0].keysCollected, 1);
-  assert.equal(run.results[0].elapsedMs, 75000);
+  assert.equal(run.results[0].elapsedMs, 68000);
   assert.equal(run.results[0].remainingMs, 0);
 });
 
@@ -120,9 +120,9 @@ test('a player with all keys still loses when the extended timer expires', t => 
   run.step(1);
   run.step(1);
   run.step(1);
-  run.frame(72000);
+  run.frame(65000);
   assert.equal(run.hud.time, 0);
   assert.equal(run.results.length, 1);
   assert.equal(run.results[0].won, false);
-  assert.equal(run.results[0].elapsedMs, 75000);
+  assert.equal(run.results[0].elapsedMs, 68000);
 });

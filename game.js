@@ -4,8 +4,8 @@ const EMOJI={orb:'🟣',basket:'🏀',football:'⚽',smiley:'😎',robot:'🤖',
 // One bonus per required key, applied in pickup order.
 export const DIFFICULTIES={
   easy:   {label:'Easy',   bonuses:[0]},
-  medium: {label:'Medium', bonuses:[15,0]},
-  tough:  {label:'Tough',  bonuses:[15,8,5]}
+  medium: {label:'Medium', bonuses:[8,0]},
+  tough:  {label:'Tough',  bonuses:[8,5,3]}
 };
 
 export class Game{

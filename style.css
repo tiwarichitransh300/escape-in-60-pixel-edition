@@ -124,6 +124,25 @@
 #gameDifficulty, .game-stats small { font-size: 11px; }
 #timeBonus { color: var(--yellow); font-size: 14px; }
 #howModal { position: fixed; z-index: 10; }
+.leader-foot { flex-wrap: wrap; gap: 12px; }
+#leaderPlay { margin-left: auto; }
+#resetLeaderboard[hidden] { display: none; }
+#resetLeaderboard { min-height: 44px; padding: 10px 14px; }
+#resetLeaderboard:disabled { opacity: .55; cursor: default; box-shadow: none; }
+#leaderDisclaimer { font-size: 11px; color: var(--lav); }
+#resetDialog {
+  width: min(430px, 92vw);
+  background: var(--panel);
+  color: var(--ink);
+  border: 3px solid var(--line);
+  box-shadow: var(--pixel-shadow);
+  padding: clamp(16px, 4vw, 26px);
+}
+#resetDialog::backdrop { background: #080d1bd9; }
+#resetTitle { margin: 0; color: var(--yellow); font: 20px 'Silkscreen', monospace; }
+#resetDescription { margin: 16px 0 22px; line-height: 1.6; font-size: 14px; }
+.reset-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.reset-actions button { flex: 1 0 auto; padding: 12px; }
 @media (min-width: 801px) and (max-height: 850px) {
   #setup { padding-top: 16px; }
   #setup .section-head { margin: 0 auto 18px; }

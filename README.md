@@ -34,8 +34,8 @@ Every run starts with 60 seconds and a new 19 × 19 maze.
 | Mode | Keys required | Time added in pickup order | Maximum time |
 | --- | ---: | --- | ---: |
 | Easy | 1 | None | 60 s |
-| Medium | 2 | +15 s on the first key only | 75 s |
-| Tough | 3 | +15 s, +8 s, +5 s | 88 s |
+| Medium | 2 | +8 s on the first key only | 68 s |
+| Tough | 3 | +8 s, +5 s, +3 s | 76 s |
 
 Collect the gold keys in any order. Each key adds its bonus to the remaining
 time once. When the portal opens, step onto it before the timer reaches zero.
@@ -49,11 +49,15 @@ Node's built-in test runner and require no package installation.
 
 ## Leaderboard and organiser tools — important limitation
 
+On the local leaderboard, anyone using the browser can select **Reset leaderboard**
+and then **Clear scores** to erase all local runs, including those outside the
+top ten. **Cancel** keeps the scores. This button is hidden for shared rankings.
+
 Without Supabase credentials, the leaderboard is **LOCAL DEMO** and is stored in the current browser's localStorage. The organiser panel can delete records or clear this browser's local leaderboard, but it cannot clear records on other devices. Browser localStorage is not a secure global competition database.
 
 To enable a shared leaderboard, configure a Supabase project and a server-side `submit-run` Edge Function that validates runs and enforces admin authorization. Never put a Supabase service-role key in browser code. The included `supabase-schema.sql` is a starting schema, not a complete anti-cheat system.
 
-For existing deployments, update the database's 60,000 ms limit to 88,000 ms
+For existing deployments, update the database's 60,000 ms limit to 76,000 ms
 and verify earned bonuses in the server-side run validator. The Edge Function
 is external to this repository.
 
@@ -73,4 +77,5 @@ audio.js
 supabase-schema.sql
 maze.test.js
 game.test.js
+leaderboard.test.js
 ```

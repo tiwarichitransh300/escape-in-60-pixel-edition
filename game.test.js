@@ -34,7 +34,7 @@ test('shortest winning routes get harder even after time bonuses', t => {
     return seed / 2**32;
   });
   let previousMaxPace = 0;
-  for (const [count,min,max,seconds] of [[1,72,94,60], [2,132,154,68], [3,196,222,76]]) {
+  for (const [count,min,max,seconds] of [[1,72,94,60], [2,196,222,68], [3,284,322,76]]) {
     assert.ok(min / seconds > previousMaxPace);
     previousMaxPace = max / seconds;
     for (let i = 0; i < 100; i++) {
@@ -45,15 +45,15 @@ test('shortest winning routes get harder even after time bonuses', t => {
       const {start,exit} = points;
       const extra = moves - maze.distances(start)[exit.y][exit.x];
       if (count === 1) assert.equal(extra, 0);
-      if (count === 2) assert.ok(extra >= 14 && extra <= 20);
-      if (count === 3) assert.ok(extra >= 36 && extra <= 44);
+      if (count === 2) assert.ok(extra >= 36 && extra <= 44);
+      if (count === 3) assert.ok(extra >= 84 && extra <= 108);
     }
   }
 });
 
 test('a run of mazes without side passages still gives a playable route in range', t => {
   t.mock.method(Math, 'random', () => 0);
-  for (const [count,min,max] of [[2,132,154], [3,196,222]]) {
+  for (const [count,min,max] of [[2,196,222], [3,284,322]]) {
     const {maze,points} = Maze.create(count);
     const moves = shortestEscape(maze,points);
     assert.ok(moves >= min && moves <= max);
@@ -101,6 +101,8 @@ for (const [mode, bonuses] of Object.entries({easy: [0], medium: [8, 0], tough: 
     for (let i = 0; i < 50; i++) {
       const {maze, points: {start, keys, exit}} = Maze.create(count);
       assert.equal(keys.length, count);
+      assert.equal(maze.cols, count === 3 ? 21 : 19);
+      assert.equal(maze.rows, maze.cols);
       const cells = [start, ...keys, exit].map(p => `${p.x},${p.y}`);
       assert.equal(new Set(cells).size, count + 2);
       const distances = maze.distances(start);

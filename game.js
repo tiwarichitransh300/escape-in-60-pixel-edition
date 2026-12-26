@@ -88,6 +88,7 @@ export class Game{
    if(!this.active)return;
    this.active=false;
    cancelAnimationFrame(this.raf);
+   this.audio.stopMusic?.();
    this.audio.play(won?'win':'lose');
    this.onEnd({
      ...this.progress(),won,nickname:this.nickname,character:this.character,
@@ -100,6 +101,15 @@ export class Game{
  // Pixel-grid floor and square maze walls (no rounded strokes).
  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const cell=this.maze.cells[y][x],x0=x*s,y0=y*s;ctx.fillStyle=((x+y)%2)?'#142142':'#17284d';ctx.fillRect(x0,y0,s,s);ctx.fillStyle='#6682bd';const t=Math.max(2,Math.floor(s*.11));if(cell.t[0])ctx.fillRect(x0,y0,s,t);if(cell.t[1])ctx.fillRect(x0+s-t,y0,t,s);if(cell.t[2])ctx.fillRect(x0,y0+s-t,s,t);if(cell.t[3])ctx.fillRect(x0,y0,t,s)}
  const center=p=>({x:Math.floor((p.x+.5)*s),y:Math.floor((p.y+.5)*s)}),exit=center(this.points.exit),pl=center(this.player),unit=Math.max(2,Math.floor(s*.12));
+ // A moving pool of light limits advance planning on Tough. Keep every
+ // objective visible and leave a faint outline of the distant corridors.
+ if(this.difficulty==='tough'){
+   const light=ctx.createRadialGradient(pl.x,pl.y,3*s,pl.x,pl.y,6*s);
+   light.addColorStop(0,'rgba(5,10,31,0)');
+   light.addColorStop(1,'rgba(5,10,31,0.78)');
+   ctx.fillStyle=light;
+   ctx.fillRect(0,0,size,size);
+ }
  // Key: chunky gold pixel key.
  for(const point of this.points.keys){
    if(this.player.collectedKeys.has(point))continue;
@@ -117,6 +127,6 @@ export class Game{
  // Player: square pixel sprite with a contrasting highlight.
  ctx.save();ctx.translate(pl.x,pl.y);ctx.fillStyle='#2854e8';ctx.fillRect(-unit*3,-unit*3,unit*6,unit*6);ctx.fillStyle='#82e8d8';ctx.fillRect(-unit*2,-unit*2,unit*4,unit*4);ctx.fillStyle='#101426';ctx.fillRect(-unit,-unit,unit,unit);ctx.fillRect(unit,-unit,unit,unit);ctx.restore();
  }
- destroy(){this.active=false;cancelAnimationFrame(this.raf);this.resizeObserver?.disconnect()}
+ destroy(){this.active=false;this.audio.stopMusic?.();cancelAnimationFrame(this.raf);this.resizeObserver?.disconnect()}
 }
 export {EMOJI};

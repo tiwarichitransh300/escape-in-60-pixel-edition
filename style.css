@@ -123,6 +123,9 @@
 #bonusHint { color: var(--lav); margin: 12px 0 0; font: 12px/1.5 var(--mono); min-height: 3em; }
 #gameDifficulty, .game-stats small { font-size: 11px; }
 #timeBonus { color: var(--yellow); font-size: 14px; }
+.run-options { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font: 11px 'Silkscreen', monospace; color: var(--lav); }
+#musicToggle { font: inherit; padding: 9px 12px; color: var(--cyan); background: var(--panel-2); border: 2px solid var(--line); }
+#musicToggle[aria-pressed=false] { color: var(--lav); }
 #howModal { position: fixed; z-index: 10; }
 .leader-foot { flex-wrap: wrap; gap: 12px; }
 #leaderPlay { margin-left: auto; }

@@ -2,8 +2,8 @@
 // a faster pace than the previous one. Side depths are one-way distances.
 const ROUTES={
   1:{minMoves:72, maxMoves:94, minSide:0, maxSide:0},
-  2:{minMoves:132,maxMoves:154,minSide:7, maxSide:10},
-  3:{minMoves:196,maxMoves:222,minSide:18,maxSide:22}
+  2:{minMoves:196,maxMoves:222,minSide:18,maxSide:22},
+  3:{minMoves:284,maxMoves:322,minSide:21,maxSide:27}
 };
 
 export class Maze {
@@ -14,15 +14,15 @@ export class Maze {
     if(!Number.isInteger(keyCount)||!ROUTES[keyCount])throw new RangeError('Expected 1, 2 or 3 keys');
     const profile=ROUTES[keyCount];
     const {minMoves,maxMoves}=profile;
-    const minSide=direct?0:profile.minSide;
-    const maxSide=direct?0:profile.maxSide;
+    const {minSide,maxSide}=profile;
+    const detours=direct?0:keyCount-1;
     const start={x:0,y:0},dist=this.distances(start),all=[];
     for(let y=0;y<this.rows;y++)for(let x=0;x<this.cols;x++)all.push({x,y,d:dist[y][x]});
     const pick=items=>items[Math.floor(Math.random()*items.length)];
 
     // The maze is a tree. Visiting a side passage adds its depth twice,
     // once to reach the key and once to rejoin the path to the exit.
-    const exits=all.filter(p=>p.d>=minMoves-2*minSide&&p.d<=maxMoves-2*maxSide);
+    const exits=all.filter(p=>p.d>=minMoves-2*detours*minSide&&p.d<=maxMoves-2*detours*maxSide);
     if(!exits.length)return null;
     const exit=pick(exits);
     const fromExit=this.distances(exit);
@@ -31,15 +31,12 @@ export class Maze {
     const middle=all.filter(p=>junction(p)>=24&&exit.d-junction(p)>=24);
     const path=middle.filter(p=>depth(p)===0);
     const keys=[];
-    if(minSide>0){
-      const branches=middle.filter(p=>depth(p)>=minSide&&depth(p)<=maxSide);
-      if(!branches.length)return null;
-      keys.push(pick(branches));
-    }
-
-    // All other keys lie on the main path. Keep pickups and junctions apart.
+    const branches=middle.filter(p=>depth(p)>=minSide&&depth(p)<=maxSide);
+    // Separate junctions ensure detours never overlap. One key stays on the
+    // main path, and every other key needs a different out-and-back trip.
     while(keys.length<keyCount){
-      const choices=path.filter(p=>keys.every(k=>Math.abs(p.d-junction(k))>=18));
+      const pool=keys.length<detours?branches:path;
+      const choices=pool.filter(p=>keys.every(k=>Math.abs(junction(p)-junction(k))>=18));
       if(!choices.length)return null;
       keys.push(pick(choices));
     }
@@ -50,14 +47,15 @@ export class Maze {
   }
 
   static create(keyCount=1){
-    for(let attempt=0;attempt<12;attempt++){
-      const maze=new Maze(19,19);
+    const size=keyCount===3?21:19;
+    for(let attempt=0;attempt<36;attempt++){
+      const maze=new Maze(size,size);
       const points=maze.choosePoints(keyCount);
       if(points)return {maze,points,score:points.score};
     }
-    // Always taking the first open direction carves a continuous 360-step
+    // Always taking the first open direction carves a continuous full-grid
     // path, so even after repeated misses we can place a route in the band.
-    const maze=new Maze(19,19,()=>0);
+    const maze=new Maze(size,size,()=>0);
     const points=maze.choosePoints(keyCount,true);
     return {maze,points,score:points.score};
   }

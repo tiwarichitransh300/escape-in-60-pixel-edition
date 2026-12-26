@@ -24,22 +24,25 @@ Open `http://localhost:8000`.
 
 - Desktop: Arrow keys or WASD. Hold a key for continuous movement.
 - Mobile: Hold a directional pad button or swipe on the maze.
-- Sound can be toggled from the header/game HUD.
+- Use **Music** during setup to toggle the background loop without losing
+  pickup and escape sounds. The speaker control in the header or game HUD
+  mutes everything. Music starts with the run and stops on quit, win or loss.
 
 ## Difficulty and competition rules
 
 Choose a difficulty on the player setup screen. Easy is selected by default.
-Every run starts with 60 seconds and a new 19 × 19 maze.
+Every run starts with 60 seconds and a new maze.
 
 | Mode | Keys required | Time added in pickup order | Maximum time | Shortest winning route |
 | --- | ---: | --- | ---: | ---: |
 | Easy | 1 | None | 60 s | 72-94 moves |
-| Medium | 2 | +8 s on the first key only | 68 s | 132-154 moves |
-| Tough | 3 | +8 s, +5 s, +3 s | 76 s | 196-222 moves |
+| Medium | 2 | +8 s on the first key only | 68 s | 196-222 moves |
+| Tough | 3 | +8 s, +5 s, +3 s | 76 s | 284-322 moves |
 
-On Easy the key is on the direct path to the exit. Medium usually requires
-a short trip down a side passage. Tough takes you deeper into a side passage
-and requires a faster pace even after collecting all three bonuses.
+Easy and Medium have 19 × 19 mazes. Easy puts the key on the direct path to
+the exit. Medium adds a deep side passage. Tough expands the maze to 21 × 21
+and normally requires two separate detours. Your runner lights up nearby
+walls while distant corridors dim. Keys and the portal stay visible.
 
 Collect the gold keys in any order. Each key adds its bonus to the remaining
 time once. When the portal opens, step onto it before the timer reaches zero.
@@ -78,8 +81,12 @@ player.js
 game.js
 leaderboard.js
 audio.js
+sounds/theme.wav
+sounds/pickup.wav
+sounds/escape.wav
 supabase-schema.sql
 maze.test.js
 game.test.js
 leaderboard.test.js
+audio.test.js
 ```

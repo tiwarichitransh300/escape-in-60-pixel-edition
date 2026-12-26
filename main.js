@@ -4,14 +4,16 @@ const characters=[['orb','NEON ORB'],['basket','BASKETBALL'],['football','FOOTBA
 function screen(id){$$('.screen').forEach(s=>s.classList.toggle('active',s.id===id));window.scrollTo({top:0,behavior:'smooth'})}
 function toast(msg){const el=$('#toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2300)}
 function renderCharacters(){const grid=$('#characterGrid');grid.innerHTML=characters.map(([id,name])=>`<button class="character-option ${id===selected?'selected':''}" data-character="${id}" aria-pressed="${id===selected}"><span class="avatar">${EMOJI[id]}</span><small>${name}</small></button>`).join('');grid.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.character;renderCharacters();$('#selectedPreview').textContent=EMOJI[selected];$('#selectedName').textContent=characters.find(c=>c[0]===selected)[1]}))}
-function startSetup(){screen('setup');$('#nickname').focus()}
+function startSetup(){audio.prepare();screen('setup');$('#nickname').focus()}
 const selectedDifficulty=()=>$('input[name="difficulty"]:checked').value;
 function showBonusHint(){
-  const {bonuses}=DIFFICULTIES[selectedDifficulty()];
+  const mode=selectedDifficulty();
+  const {bonuses}=DIFFICULTIES[mode];
+  $('#mazeSize').textContent=mode==='tough'?'21 × 21 MAZE':'19 × 19 MAZE';
   const rewards=bonuses.filter(seconds=>seconds>0);
   let hint='60 seconds to escape. No time bonuses.';
-  if(rewards.length===1)hint=`+${rewards[0]}s on the first key only.`;
-  if(rewards.length>1)hint=rewards.map(s=>`+${s}s`).join(', ')+' in pickup order.';
+  if(rewards.length===1)hint=`Deep detour. +${rewards[0]}s on the first key only.`;
+  if(rewards.length>1)hint='Low light. Two detours. '+rewards.map(s=>`+${s}s`).join(', ')+' in pickup order.';
   $('#bonusHint').textContent=hint;
 }
 $$('input[name="difficulty"]').forEach(input=>input.addEventListener('change',showBonusHint));
@@ -113,6 +115,11 @@ $('#confirmReset').addEventListener('click',async()=>{
 });
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('#playBtn').addEventListener('click',startSetup);$('#howBtn').addEventListener('click',()=>$('#howModal').classList.add('open'));$('#closeHow').addEventListener('click',()=>$('#howModal').classList.remove('open'));$('#gotIt').addEventListener('click',()=>{$('#howModal').classList.remove('open');startSetup()});$('#leaderBtn').addEventListener('click',renderLeaderboard);$('#leaderPlay').addEventListener('click',startSetup);$('#startBtn').addEventListener('click',startGame);$('#nickname').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});$('#quitBtn').addEventListener('click',()=>{if(game){game.destroy();game=null}screen('home')});$('#againBtn').addEventListener('click',startSetup);$('#homeBtn').addEventListener('click',()=>screen('home'));$$('[data-screen]').forEach(b=>b.addEventListener('click',()=>screen(b.dataset.screen)));
+$('#musicToggle').addEventListener('click',event=>{
+  audio.setMusicEnabled(!audio.musicEnabled);
+  event.currentTarget.textContent=audio.musicEnabled?'MUSIC ON':'MUSIC OFF';
+  event.currentTarget.setAttribute('aria-pressed',String(audio.musicEnabled));
+});
 function toggleSound(){audio.setEnabled(!audio.enabled);const label=audio.enabled?'♫':'♪';$('#soundToggle').textContent=label;$('#gameSound').textContent=label;toast(audio.enabled?'Sound on':'Sound muted')}$('#soundToggle').addEventListener('click',toggleSound);$('#gameSound').addEventListener('click',toggleSound);
 const directions={ArrowUp:[0,-1],w:[0,-1],W:[0,-1],ArrowDown:[0,1],s:[0,1],S:[0,1],ArrowLeft:[-1,0],a:[-1,0],A:[-1,0],ArrowRight:[1,0],d:[1,0],D:[1,0]};window.addEventListener('keydown',e=>{if(!game?.active)return;const dir=directions[e.key];if(dir){e.preventDefault();game.move(...dir)}});
 renderCharacters();$('#selectedPreview').textContent=EMOJI[selected];

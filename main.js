@@ -1,3 +1,4 @@
+import {unlockOrganiser,readPlacements} from './organiser.js';
 import {Game,EMOJI,DIFFICULTIES} from './game.js';import {AudioFX} from './audio.js';import {Leaderboard,topPlayers} from './leaderboard.js';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];const audio=new AudioFX(),leaderboard=new Leaderboard();let selected='orb',game=null,lastRun=null,toastTimer;
 const characters=[['orb','NEON ORB'],['basket','BASKETBALL'],['football','FOOTBALL'],['smiley','SMILEY'],['robot','ROBOT'],['ufo','UFO'],['custom','GLOW ORB']];
@@ -31,6 +32,7 @@ function startGame(){
   const {label,bonuses}=DIFFICULTIES[difficulty];
   $('#gameNickname').textContent=name.toUpperCase();
   $('#gameAvatar').textContent=EMOJI[selected];
+  $('#legendRunner').textContent=EMOJI[selected];
   $('#gameDifficulty').textContent=label.toUpperCase();
   $('#keyObjective').textContent=bonuses.length===1?'Collect 1 key':`Collect all ${bonuses.length} keys`;
   clearTimeout(bonusTimer);
@@ -92,7 +94,7 @@ async function finishRun(run){
   }
 }
 
-let activeBoard='overall',boardRecords=[],scoreRequest=0;
+let activeBoard='overall',boardRecords=[],boardPlacements=[],scoreRequest=0;
 $('#resultBoard').addEventListener('click',renderLeaderboard);
 $$('[data-board]').forEach(button=>button.addEventListener('click',()=>{
   activeBoard=button.dataset.board;
@@ -105,16 +107,25 @@ async function renderLeaderboard(){
   await refreshScores();
 }
 
+// Round integer milliseconds to the nearest 10 ms for display only.
+const displayTime=ms=>(Math.round(ms/10)/100).toFixed(2)+'s';
+
+window.addEventListener('storage',()=>{
+  if($('#leaderboard').classList.contains('active'))refreshScores();
+});
+
 async function refreshScores(){
   const request=++scoreRequest;
   boardRecords=[];
+  boardPlacements=[];
   drawScores();
   $('#leaderRows').innerHTML='<tr><td class="empty-row" colspan="5">Loading scores…</td></tr>';
   $('#resetLeaderboard').hidden=leaderboard.remote;
   $('#earlierScores').hidden=true;
-  const {source,records}=await leaderboard.scores();
+  const {source,records,placements=[]}=await leaderboard.scores();
   if(request!==scoreRequest)return;
   boardRecords=records;
+  boardPlacements=placements;
   $('#leaderMode').textContent=source==='global'?'GLOBAL RANKING':'LOCAL DEMO';
   $('#leaderDisclaimer').textContent=source==='global'?'Shared leaderboard · Top 10 players'
     : leaderboard.remote?'Shared ranking unavailable. Showing scores from this browser.'
@@ -123,35 +134,43 @@ async function refreshScores(){
   $('#earlierScores').hidden=!earlier.length;
   $('#earlierScores').open=false;
   $('#earlierRows').innerHTML=earlier.map(r=>
-    `<li>${escapeHtml(r.nickname)} · ${(r.elapsed_ms/1000).toFixed(3)}s · ${Number(r.moves)} moves</li>`
+    `<li>${escapeHtml(r.nickname)} · ${displayTime(r.elapsed_ms)} · ${Number(r.moves)} moves</li>`
   ).join('');
-  $('#resetLeaderboard').disabled=!records.length;
+  $('#resetLeaderboard').disabled=!records.length&&!placements.length;
   drawScores();
 }
 
 function drawScores(){
-  const rows=topPlayers(boardRecords,activeBoard);
+  const rows=topPlayers(boardRecords,activeBoard,boardPlacements);
   for(const button of $$('[data-board]')){
     button.setAttribute('aria-pressed',String(button.dataset.board===activeBoard));
   }
   $('#rankingRule').textContent=activeBoard==='overall'
     ? 'Tough ranks above Medium, then Easy. Fastest time wins within each mode. Fewer moves break ties.'
     : `Best ${DIFFICULTIES[activeBoard].label} escape per player. Fastest time wins. Fewer moves break ties.`;
-  $('#leaderRows').innerHTML=rows.length?rows.map((r,i)=>`
+  $('#leaderRows').innerHTML=rows.length?rows.map(r=>`
     <tr>
-      <td class="${i<3?'rank-medal':''}">${String(i+1).padStart(2,'0')}</td>
-      <td><span class="board-avatar">${EMOJI[r.character]||'🟣'}</span>${escapeHtml(r.nickname)}</td>
-      <td><span class="board-mode ${r.difficulty}">${DIFFICULTIES[r.difficulty].label}</span></td>
-      <td>${(r.elapsed_ms/1000).toFixed(3)}s</td>
-      <td>${Number(r.moves)}</td>
+      <td class="${r.rank<=3?'rank-medal':''}">${String(r.rank).padStart(2,'0')}</td>
+      <td><span class="board-avatar">${EMOJI[r.character]||''}</span>${escapeHtml(r.nickname)}${r.manual?'<small class="manual-tag">Manual</small>':''}</td>
+      <td><span class="board-mode ${r.difficulty}">${DIFFICULTIES[r.difficulty]?.label||'Overall'}</span></td>
+      <td>${r.elapsed_ms==null?'-':displayTime(r.elapsed_ms)}</td>
+      <td>${r.moves==null?'-':Number(r.moves)}</td>
     </tr>`).join(''):'<tr><td colspan="5" class="empty-row">No escapes yet. Be the first.</td></tr>';
 }
 
 const resetDialog=$('#resetDialog');
-$('#resetLeaderboard').addEventListener('click',()=>resetDialog.showModal());
+const resetDescription=$('#resetDescription').textContent;
+$('#resetLeaderboard').addEventListener('click',()=>{
+  $('#resetDescription').textContent=resetDescription+(boardPlacements.length?' Organiser key required for manual placements.':'');
+  resetDialog.showModal();
+});
 $('#cancelReset').addEventListener('click',()=>resetDialog.close());
 $('#confirmReset').addEventListener('click',async()=>{
   if(leaderboard.remote||!resetDialog.open)return;
+  if(boardPlacements.length){
+    const authorised=await requestKey();
+    if(!authorised||!resetDialog.open)return;
+  }
   try{
     leaderboard.clearLocal();
   }catch{
@@ -188,10 +207,122 @@ let swipeStart=null;
 $('#mazeCanvas').addEventListener('pointerdown',e=>{swipeStart={x:e.clientX,y:e.clientY};});
 $('#mazeCanvas').addEventListener('pointerup',e=>{if(!swipeStart||!game?.active)return;const dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y;swipeStart=null;if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;if(Math.abs(dx)>Math.abs(dy))game.move(dx>0?1:-1,0);else game.move(0,dy>0?1:-1)});
 
-// Local organiser panel. This is intentionally not represented as secure/global admin auth.
-function renderAdmin(){const rows=leaderboard.localAdminRecords();$('#adminSummary').textContent=`${rows.length} LOCAL RECORD${rows.length===1?'':'S'} · THIS BROWSER ONLY`;$('#adminRecords').innerHTML=rows.length?rows.map((r,i)=>`<div class="admin-record"><span><b>#${i+1} ${escapeHtml(r.nickname)}</b><br>${(r.elapsed_ms/1000).toFixed(1)}s · ${escapeHtml(r.difficulty||'Unclassified')} · ${r.moves} moves · ${escapeHtml(r.character||'orb')}</span><button data-delete-record="${i}" type="button">DELETE</button></div>`).join(''):'<p>No local records to manage.</p>';$$('[data-delete-record]').forEach(b=>b.addEventListener('click',()=>{if(confirm('Delete this local score?')){leaderboard.deleteLocal(Number(b.dataset.deleteRecord));renderAdmin();toast('Local record deleted')}}))}
-function openAdmin(){const pin=prompt('Organiser PIN (default: CHANGE-ME; change it in js/main.js before the event):');if(pin===null)return;if(pin!==(window.ESCAPE60_ADMIN_PIN||'CHANGE-ME')){toast('Incorrect organiser PIN');return}renderAdmin();$('#adminModal').classList.add('open')}
-window.addEventListener('keydown',e=>{if(e.shiftKey&&(e.altKey||e.ctrlKey)&&e.key.toLowerCase()==='a'){e.preventDefault();openAdmin()}});
-$('#closeAdmin').addEventListener('click',()=>$('#adminModal').classList.remove('open'));
-$('#resetRecords').addEventListener('click',()=>{if(confirm('Permanently clear ALL local leaderboard records in this browser?')){leaderboard.clearLocal();renderAdmin();toast('Local leaderboard cleared')}});
-$('#exportRecords').addEventListener('click',()=>{const rows=leaderboard.exportLocal();const csv=['nickname,character,difficulty,elapsed_ms,moves,created_at',...rows.map(r=>[r.nickname,r.character,r.difficulty,r.elapsed_ms,r.moves,r.created_at].map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='escape-in-60-local-leaderboard.csv';a.click();URL.revokeObjectURL(url)});
+// A normal click has no effect. The gesture reveals a file chooser only.
+const admin=$('#adminModal');
+const fileInput=$('#ownerFile');
+let savePlacement=null,expiry,presses=0,firstPress=0;
+
+async function requestKey(){
+  try{
+    const file=await new Promise(resolve=>{
+      fileInput.oncancel=()=>resolve(null);
+      fileInput.onchange=()=>resolve(fileInput.files[0]);
+      fileInput.click();
+    });
+    if(!file)return null;
+    if(file.size>1024)throw Error();
+    return await unlockOrganiser(await file.arrayBuffer());
+  }catch{
+    alert('This key cannot unlock the local leaderboard.');
+    return null;
+  }finally{
+    fileInput.oncancel=null;
+    fileInput.onchange=null;
+    fileInput.value='';
+  }
+}
+
+$('#editionMark').addEventListener('click',async()=>{
+  if(game?.active||leaderboard.remote||admin.open)return;
+  const now=performance.now();
+  if(!presses||now-firstPress>2000){presses=0;firstPress=now}
+  if(++presses<5)return;
+  presses=0;
+  const signer=await requestKey();
+  if(!signer||game?.active||document.hidden)return;
+  savePlacement=signer;
+  $('#placementForm').reset();
+  $('#placementBoard').value=$('#leaderboard').classList.contains('active')?activeBoard:'tough';
+  $('#adminMessage').textContent='';
+  $('#adminHistory').open=false;
+  admin.showModal();
+  expiry=setTimeout(()=>admin.close(),90000);
+  renderAdmin();
+});
+
+$('#closeAdmin').addEventListener('click',()=>admin.close());
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&admin.open)admin.close()});
+admin.addEventListener('close',()=>{
+  savePlacement=null;
+  clearTimeout(expiry);
+  $('#placementForm').reset();
+  $('#adminRecords').replaceChildren();
+  $('#placementList').replaceChildren();
+  if($('#leaderboard').classList.contains('active'))refreshScores();
+});
+
+let currentPlacements=[];
+function describePlacement(){
+  const board=$('#placementBoard').value,rank=$('#placementRank').valueAsNumber;
+  const existing=currentPlacements.find(entry=>entry.board===board&&entry.rank===rank);
+  $('#placementInfo').textContent=existing
+    ? `Replaces ${existing.nickname} at #${rank}. Other results stay saved.`
+    : 'Existing players move down a place. No score is deleted.';
+}
+
+async function renderAdmin(){
+  currentPlacements=await readPlacements();
+  if(!savePlacement||!admin.open)return;
+  describePlacement();
+  $('#placementList').innerHTML=currentPlacements.map((entry,i)=>`
+    <div class="admin-record"><span>${entry.board.toUpperCase()} #${entry.rank} · ${escapeHtml(entry.nickname)}</span>
+    <button data-remove="${i}" type="button">REMOVE</button></div>`).join('');
+  const rows=leaderboard.localAdminRecords();
+  $('#adminSummary').textContent=`Manage recorded runs (${rows.length})`;
+  $('#adminRecords').innerHTML=rows.map((r,i)=>`
+    <div class="admin-record"><span><b>${escapeHtml(r.nickname)}</b><br>
+      ${displayTime(r.elapsed_ms)} · ${escapeHtml(r.difficulty||'Unclassified')} · ${Number(r.moves)} moves · ${escapeHtml(r.character||'orb')}</span>
+      <button data-delete-record="${i}" type="button">DELETE</button></div>`).join('');
+}
+
+async function applyPlacement(change){
+  if(!savePlacement||!admin.open)return;
+  try{
+    await savePlacement(change);
+    $('#adminMessage').textContent=change.nickname?'Placement saved.':'Placement removed.';
+    $('#placementName').value='';
+    await renderAdmin();
+  }catch{
+    $('#adminMessage').textContent='Could not save the placement. Check the nickname, rank and browser storage.';
+  }
+}
+
+$('#placementBoard').addEventListener('change',describePlacement);
+$('#placementRank').addEventListener('input',describePlacement);
+$('#placementForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  applyPlacement({
+    board:$('#placementBoard').value,
+    rank:$('#placementRank').valueAsNumber,
+    nickname:$('#placementName').value.trim()
+  });
+});
+$('#placementList').addEventListener('click',event=>{
+  const entry=currentPlacements[event.target.dataset.remove];
+  if(entry)applyPlacement({...entry,nickname:null});
+});
+$('#adminRecords').addEventListener('click',event=>{
+  const index=event.target.dataset.deleteRecord;
+  if(savePlacement&&admin.open&&index!==undefined&&confirm('Delete this local score?')){
+    leaderboard.deleteLocal(Number(index));
+    renderAdmin();
+  }
+});
+$('#resetRecords').addEventListener('click',()=>{
+  if(savePlacement&&admin.open&&confirm('Clear all local scores and manual placements?')){
+    leaderboard.clearLocal();
+    $('#adminMessage').textContent='Local leaderboard cleared.';
+    renderAdmin();
+  }
+});
+$('#exportRecords').addEventListener('click',()=>{if(!savePlacement||!admin.open)return;const rows=leaderboard.exportLocal();const csv=['nickname,character,difficulty,elapsed_ms,moves,created_at',...rows.map(r=>[r.nickname,r.character,r.difficulty,r.elapsed_ms,r.moves,r.created_at].map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='escape-in-60-local-leaderboard.csv';a.click();URL.revokeObjectURL(url)});

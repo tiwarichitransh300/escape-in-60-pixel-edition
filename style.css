@@ -123,6 +123,41 @@
 #bonusHint { color: var(--lav); margin: 12px 0 0; font: 12px/1.5 var(--mono); min-height: 3em; }
 #gameDifficulty, .game-stats small { font-size: 11px; }
 #timeBonus { color: var(--yellow); font-size: 14px; }
+.sponsor-credit {
+  display: flex; align-items: center; gap: 9px; margin: 16px 0;
+  font: 13px var(--mono); color: var(--ink);
+}
+.sponsor-credit span:first-child { font: 11px 'Silkscreen',monospace; color: var(--lav); }
+.sponsor-credit strong { font: bold 20px 'Silkscreen',monospace; color: var(--yellow); }
+#editionMark { cursor: default; user-select: none; touch-action: manipulation; }
+#legendRunner { font-size: 15px; line-height: 1; }
+.manual-tag { display: inline-block; color: var(--yellow); font: 10px 'Silkscreen',monospace; margin-left: 6px; }
+#adminModal {
+  width: min(530px,94vw); max-height: 90dvh; overflow-y: auto;
+  background: var(--panel); color: var(--ink); padding: 28px 22px;
+  border: 3px solid var(--line); box-shadow: var(--pixel-shadow);
+}
+#adminModal::backdrop { background: #05091bec; }
+#adminModal h2 { font: bold 27px 'Silkscreen',monospace; letter-spacing: 0; }
+#adminModal p, #adminHistory { font-size: 13px; line-height: 1.5; color: var(--lav); }
+#adminModal .modal-close { width: 36px; height: 36px; top: 12px; right: 12px; }
+#placementForm { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; }
+#placementForm label { font-size: 13px; color: var(--cyan); min-width: 0; }
+#placementForm input, #placementForm select {
+  font: 16px var(--mono); width: 100%; margin-top: 5px; padding: 8px;
+  border: 2px solid var(--line); background: var(--bg); color: var(--ink); min-height: 52px;
+}
+#placementForm label:last-of-type, #placementForm p, #placementForm button { grid-column: 1/-1; margin: 0; }
+#adminModal #adminMessage { color: var(--yellow); }
+#adminHistory summary { cursor: pointer; color: var(--cyan); padding: 10px 0; }
+@media(max-width:480px) {
+  .sponsor-credit { gap: 6px; font-size: 11px; flex-wrap: wrap; }
+  .sponsor-credit strong { font-size: 16px; }
+  #adminModal { padding: 22px 14px; }
+  #adminModal h2 { font-size: 20px; }
+  #adminModal .eyebrow { letter-spacing: 0; }
+  #adminModal .admin-record { font-size: 11px; }
+}
 .run-options { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font: 11px 'Silkscreen', monospace; color: var(--lav); }
 #musicToggle { font: inherit; padding: 9px 12px; color: var(--cyan); background: var(--panel-2); border: 2px solid var(--line); }
 #musicToggle[aria-pressed=false] { color: var(--lav); }

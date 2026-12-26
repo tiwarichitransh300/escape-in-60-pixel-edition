@@ -1,3 +1,5 @@
+import {readPlacements,clearPlacements} from './organiser.js';
+
 const KEY='escape60.pixel.records.v1';
 const MODES=['tough','medium','easy'];
 const playerId=row=>row.nickname.trim().toLowerCase();
@@ -10,14 +12,39 @@ function compareRuns(a,b){
 }
 
 // Filter first so a player's Tough win never hides their Easy personal best.
-export function topPlayers(records,board='overall'){
+function bestByPlayer(records,board){
   const best=new Map();
   for(const row of records){
     if(!completed(row)||(board!=='overall'&&row.difficulty!==board))continue;
     const id=playerId(row);
     if(!best.has(id)||compareRuns(row,best.get(id))<0)best.set(id,row);
   }
-  return [...best.values()].sort(compareRuns).slice(0,10);
+  return best;
+}
+
+export function topPlayers(records,board='overall',placements=[]){
+  const best=bestByPlayer(records,board);
+  // Placements reserve a position on this board only. Preserve actual runs
+  // and never invent a completion, time or move count for a new name.
+  const reserved=new Map();
+  for(const placement of placements){
+    if(placement.board!==board)continue;
+    const id=playerId(placement);
+    const original=best.get(id);
+    reserved.set(placement.rank,{
+      ...original,nickname:placement.nickname,manual:true,
+      difficulty:original?.difficulty??board
+    });
+    best.delete(id);
+  }
+  const automatic=[...best.values()].sort(compareRuns);
+  const rows=[];
+  let index=0;
+  for(let rank=1;rank<=10;rank++){
+    const row=reserved.get(rank)??automatic[index++];
+    if(row)rows.push({...row,rank});
+  }
+  return rows;
 }
 
 function retainedScores(records){
@@ -25,7 +52,7 @@ function retainedScores(records){
   // Keep earlier unclassified scores intact until the organiser clears them.
   const ranked=records.filter(completed);
   if(ranked.length<=100)return records;
-  const keep=new Set(MODES.flatMap(mode=>topPlayers(ranked,mode)));
+  const keep=new Set(MODES.flatMap(mode=>[...bestByPlayer(ranked,mode).values()].sort(compareRuns).slice(0,10)));
   for(const row of ranked){
     if(keep.size===100)break;
     keep.add(row);
@@ -54,12 +81,12 @@ export class Leaderboard {
         return {source:'global',records:await response.json()};
       }catch(error){console.warn(error)}
     }
-    return {source:'local',records:this.local()};
+    return {source:'local',records:this.local(),placements:this.remote?[]:await readPlacements()};
   }
 
   async getTop(board='overall'){
-    const {records}=await this.scores();
-    return topPlayers(records,board);
+    const {records,placements}=await this.scores();
+    return topPlayers(records,board,placements);
   }
 
   local(){
@@ -91,9 +118,8 @@ export class Leaderboard {
     const scores=await this.scores(source);
     if(scores.source!==source)return null;
     const place=board=>{
-      const rows=topPlayers(scores.records,board);
-      const index=rows.findIndex(row=>playerId(row)===playerId(run));
-      return index===-1?null:index+1;
+      const rows=topPlayers(scores.records,board,scores.placements);
+      return rows.find(row=>playerId(row)===playerId(run))?.rank??null;
     };
     return {overall:place('overall'),difficulty:place(run.difficulty)};
   }
@@ -106,6 +132,6 @@ export class Leaderboard {
     localStorage.setItem(KEY,JSON.stringify(rows));
     return true;
   }
-  clearLocal(){localStorage.removeItem(KEY)}
+  clearLocal(){localStorage.removeItem(KEY);clearPlacements()}
   exportLocal(){return this.local()}
 }

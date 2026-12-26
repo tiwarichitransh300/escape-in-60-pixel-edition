@@ -124,8 +124,22 @@ export class Game{
  }
  // Exit portal: square pixel frame, locked blue / unlocked mint.
  ctx.save();ctx.translate(exit.x,exit.y);const portal=this.unlocked?'#82e8d8':'#6e83bd';ctx.fillStyle=portal;ctx.fillRect(-unit*3,-unit*3,unit*6,unit);ctx.fillRect(-unit*3,unit*2,unit*6,unit);ctx.fillRect(-unit*3,-unit*2,unit,unit*4);ctx.fillRect(unit*2,-unit*2,unit,unit*4);ctx.fillStyle=this.unlocked?'#f7d85a':'#263b70';ctx.fillRect(-unit,-unit,unit*2,unit*2);ctx.restore();
- // Player: square pixel sprite with a contrasting highlight.
- ctx.save();ctx.translate(pl.x,pl.y);ctx.fillStyle='#2854e8';ctx.fillRect(-unit*3,-unit*3,unit*6,unit*6);ctx.fillStyle='#82e8d8';ctx.fillRect(-unit*2,-unit*2,unit*4,unit*4);ctx.fillStyle='#101426';ctx.fillRect(-unit,-unit,unit,unit);ctx.fillRect(unit,-unit,unit,unit);ctx.restore();
+ // Use the same glyph as setup, with a light rim for dark avatars.
+ ctx.save();
+ ctx.translate(pl.x,pl.y);
+ ctx.fillStyle='#82e8d8';
+ ctx.shadowColor='#82e8d8';
+ ctx.shadowBlur=s*.28;
+ ctx.beginPath();
+ ctx.arc(0,0,s*.415,0,2*Math.PI);
+ ctx.fill();
+ ctx.shadowBlur=0;
+ ctx.fillStyle='#101426';
+ ctx.textAlign='center';
+ ctx.textBaseline='middle';
+ ctx.font=`${Math.floor(s*.69)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+ ctx.fillText(EMOJI[this.character]||EMOJI.orb,0,0,s*.8);
+ ctx.restore();
  }
  destroy(){this.active=false;this.audio.stopMusic?.();cancelAnimationFrame(this.raf);this.resizeObserver?.disconnect()}
 }

@@ -22,6 +22,7 @@ Open `http://localhost:8000`.
 
 ## Controls
 
+- Pick a runner during setup. The maze, HUD and map legend show your selection.
 - Desktop: Arrow keys or WASD. Hold a key for continuous movement.
 - Mobile: Hold a directional pad button or swipe on the maze.
 - Use **Music** during setup to toggle the background loop without losing
@@ -55,7 +56,8 @@ successful escapes by difficulty and elapsed time.
   Tough win outranks a 20-second Easy win.
 - **Easy**, **Medium** and **Tough** each show that mode's best escapes.
 - Each board shows ten unique players. Within a mode, the fastest time in
-  milliseconds wins. Fewer moves break time ties. Identical results are
+  milliseconds wins. The table displays seconds to two decimal places.
+  Fewer moves break time ties. Identical results are
   ordered alphabetically by nickname.
 - Use one nickname per player. Capitalization does not matter. Two people
   using the same nickname share a place. Result screens show personal ranks
@@ -72,9 +74,10 @@ Node's built-in test runner and require no package installation.
 
 ## Leaderboard and organiser tools - important limitation
 
-On the local leaderboard, anyone using the browser can select **Reset leaderboard**
-and then **Clear scores** to erase all local runs, including those outside the
-top ten. **Cancel** keeps the scores. This button is hidden for shared rankings.
+On the local leaderboard, **Reset leaderboard** followed by **Clear scores**
+erases all local runs, including those outside the top ten. If there are manual
+placements, clearing them also requires the organiser key. **Cancel** keeps the
+scores. The reset button and organiser editor are disabled for shared rankings.
 
 Without Supabase credentials, the leaderboard is **LOCAL DEMO** and is stored in the current browser's localStorage. The organiser panel can delete records or clear this browser's local leaderboard, but it cannot clear records on other devices. Browser localStorage is not a secure global competition database.
 
@@ -88,7 +91,20 @@ to 76,000 ms. The external `submit-run` Edge Function must verify the submitted
 difficulty against the issued run, check earned bonuses, and save the verified
 `easy`, `medium` or `tough` value. Unclassified records are omitted from the view.
 
-The organiser panel opens with the keyboard shortcut `Ctrl + Shift + A` (or `⌘ + Shift + A` on Mac). Set `window.ESCAPE60_ADMIN_PIN` before `js/main.js` if you want a custom local organiser PIN. The default is `CHANGE-ME` and must be changed before use. This local PIN is only a convenience gate, not secure authentication.
+The local organiser editor uses a separate private key file. Keep it off the
+shared machine during play and outside this repository and the web root. Only
+the corresponding public verification key is included in `organiser.js`.
+The editor locks on close, when the tab is hidden or after 90 seconds.
+It requires HTTPS or localhost for Web Crypto.
+
+An organiser can reserve a rank from 1 to 10 on a single board. A manual
+placement is labelled and keeps any existing best time and move count on that
+board. New names show a dash for missing stats. Removing the placement restores
+automatic rankings. The CSV export contains the original runs.
+
+Local storage is under the browser user's control. Signed placements do not
+prevent someone with access to the computer from deleting local data or
+changing the game itself. Use server-side authorisation for a shared event.
 
 ## Project structure
 
@@ -100,6 +116,7 @@ maze.js
 player.js
 game.js
 leaderboard.js
+organiser.js
 audio.js
 sounds/theme.wav
 sounds/pickup.wav

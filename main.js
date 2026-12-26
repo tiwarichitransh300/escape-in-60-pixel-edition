@@ -1,4 +1,4 @@
-import {changePin,unlockOrganiser,readPlacements} from './organiser.js';
+import {changePin,unlockOrganiser,readPlacements,organiserMode} from './organiser.js';
 import {Game,EMOJI,DIFFICULTIES} from './game.js';import {AudioFX} from './audio.js';import {Leaderboard,topPlayers} from './leaderboard.js';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];const audio=new AudioFX(),leaderboard=new Leaderboard();let selected='orb',game=null,lastRun=null,toastTimer;
 const characters=[['orb','NEON ORB'],['basket','BASKETBALL'],['football','FOOTBALL'],['smiley','SMILEY'],['robot','ROBOT'],['ufo','UFO'],['custom','GLOW ORB']];
@@ -214,8 +214,9 @@ const admin=$('#adminModal'),pinDialog=$('#pinDialog'),pinInput=$('#ownerPin');
 let session=null,expiry,presses=0,firstPress=0;
 
 function requestPin(){
-  if(location.protocol!=='http:'||location.hostname!=='127.0.0.1'){
-    toast('Open the local event server to use organiser tools.');
+  const mode=organiserMode(location);
+  if(!mode){
+    toast('Open the official game link to use organiser tools.');
     return Promise.resolve(null);
   }
   return new Promise(resolve=>{
@@ -235,7 +236,9 @@ function requestPin(){
       pinInput.setAttribute('aria-label',changing?'Current PIN':'Six-digit organiser PIN');
       submit.textContent=changing?'SAVE PIN':'UNLOCK';
       toggle.textContent=changing?'BACK TO UNLOCK':'CHANGE PIN';
-      message(changing?'Choose a different six-digit PIN.':'Enter six digits to continue.');
+      message(changing
+        ?(mode==='hosted'?'This changes the live PIN on all devices.':'Choose a different six-digit PIN.')
+        :'Enter six digits to continue.');
       pinInput.focus();
     }
     showChange(false);
@@ -302,7 +305,7 @@ $('#editionMark').addEventListener('click',async()=>{
   refreshScores();
   $('#placementForm').reset();
   $('#placementBoard').value=board;
-  $('#adminMessage').textContent='';
+  $('#adminMessage').textContent='Changes apply only to this browser.';
   $('#adminHistory').open=false;
   admin.showModal();
   expiry=setTimeout(()=>admin.close(),90000);
@@ -393,8 +396,8 @@ async function applyPlacement(change){
     await renderAdmin();
     chooseRank();
     refreshScores();
-  }catch{
-    $('#adminMessage').textContent='Could not save the placement. Check the nickname, rank and browser storage.';
+  }catch(error){
+    $('#adminMessage').textContent=error.message||'Could not save the placement.';
   }
 }
 

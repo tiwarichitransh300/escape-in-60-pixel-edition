@@ -12,8 +12,8 @@ node server.mjs
 ```
 
 Open `http://127.0.0.1:8060/`. Keep using the same URL and browser profile
-to keep your local leaderboard. A static server or GitHub Pages supports
-gameplay, but the PIN editor requires the local event server.
+to keep your local leaderboard. The official GitHub Pages game uses a
+hosted verifier. The local event server works independently.
 
 ## Deploy on GitHub Pages
 
@@ -94,6 +94,19 @@ to 76,000 ms. The external `submit-run` Edge Function must verify the submitted
 difficulty against the issued run, check earned bonuses, and save the verified
 `easy`, `medium` or `tough` value. Unclassified records are omitted from the view.
 
+### Organiser access on the published game
+
+The official GitHub Pages link uses a hosted PIN verifier. Organisers can
+use the same live PIN in any browser. Scores and placements stay in each
+browser profile. The verifier receives a digest when signing changes and
+never needs the player list. Gameplay and reading saved scores do not
+require contact with the verifier.
+
+Changing the PIN on the published game changes it for every live-site
+organiser and invalidates existing signing sessions. Keep the PIN private.
+The separate local preview retains its own PIN. Other copies of the site
+have no access to the hosted editor.
+
 ### Local organiser access
 
 The host reads the encrypted `MLSC-Organiser.vault` from the parent directory
@@ -145,6 +158,7 @@ supabase-schema.sql
 maze.test.js
 game.test.js
 leaderboard.test.js
+organiser.test.js
 server.test.js
 audio.test.js
 ```

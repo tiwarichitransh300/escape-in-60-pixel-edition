@@ -359,11 +359,11 @@ function describePlacement(){
   const board=boardInput.value,rank=rankInput.valueAsNumber;
   const existing=currentPlacements.find(entry=>entry.board===board&&entry.rank===rank);
   $('#placementInfo').textContent=existing
-    ? `Replaces ${existing.nickname} at #${rank}. Other results stay saved.`
-    : 'Existing players move down a place. No score is deleted.';
+    ? `Saving replaces ${existing.nickname} in slot ${rank}. Recorded runs stay saved.`
+    : 'Timed entries move down when beaten. Recorded runs stay saved.';
   const rows=topPlayers(leaderboard.local(),board,currentPlacements);
   $('#boardPreview').innerHTML=rows.length?rows.map(r=>`
-    <button type="button" data-rank="${r.rank}" aria-pressed="${r.rank===rank}">
+    <button type="button" data-rank="${r.rank}" data-slot="${r.slot??r.rank}" aria-pressed="${r.manual&&(r.slot??r.rank)===rank}">
       <b>#${r.rank}</b><span>${escapeHtml(r.nickname)}${r.manual?(r.challenge?' · Target':' · Manual'):''}</span>
       <span>${r.elapsed_ms==null?'-':displayTime(r.elapsed_ms)+' · '+Number(r.moves)+' moves'}</span>
     </button>`).join(''):'<p>Empty board. Add the first challenge below.</p>';
@@ -374,7 +374,7 @@ async function renderAdmin(){
   if(!session||!admin.open)return;
   describePlacement();
   $('#placementList').innerHTML=currentPlacements.map((entry,i)=>`
-    <div class="admin-record"><span>${entry.board.toUpperCase()} #${entry.rank} · ${escapeHtml(entry.nickname)}</span>
+    <div class="admin-record"><span>${entry.board.toUpperCase()} ${entry.target?'Slot ':'#'}${entry.rank} · ${escapeHtml(entry.nickname)}</span>
     <button data-remove="${i}" type="button">REMOVE</button></div>`).join('');
   const rows=leaderboard.localAdminRecords();
   $('#adminSummary').textContent=`Manage recorded runs (${rows.length})`;
@@ -408,10 +408,14 @@ for(const input of [targetMode,targetTime,targetMoves])input.addEventListener('i
 $('#boardPreview').addEventListener('click',event=>{
   const button=event.target.closest('[data-rank]');
   if(!button)return;
-  rankInput.value=button.dataset.rank;
+  rankInput.value=button.dataset.slot;
   chooseRank();
-  const row=topPlayers(leaderboard.local(),boardInput.value,currentPlacements).find(r=>r.rank===rankInput.valueAsNumber);
-  if(row)$('#placementName').value=row.nickname;
+  const row=topPlayers(leaderboard.local(),boardInput.value,currentPlacements).find(r=>r.rank===Number(button.dataset.rank));
+  if(row&&!row.manual){
+    $('#placementName').value=row.nickname;
+    targetTime.value=targetMoves.value='';
+    targetLimits();
+  }
 });
 $('#placementForm').addEventListener('submit',event=>{
   event.preventDefault();

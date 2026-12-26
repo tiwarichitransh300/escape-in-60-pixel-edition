@@ -8,6 +8,7 @@ const completed=row=>row.completed===true&&MODES.includes(row.difficulty);
 function compareRuns(a,b){
   return MODES.indexOf(a.difficulty)-MODES.indexOf(b.difficulty)
     || a.elapsed_ms-b.elapsed_ms || a.moves-b.moves
+    || Number(!!a.challenge)-Number(!!b.challenge)
     || (playerId(a)<playerId(b)?-1:playerId(a)>playerId(b)?1:0);
 }
 
@@ -24,20 +25,26 @@ function bestByPlayer(records,board){
 
 export function topPlayers(records,board='overall',placements=[]){
   const best=bestByPlayer(records,board);
-  // A benchmark reserves a position independently of any player with that name.
+  // Only untimed placements pin a rank. A timed entry keeps its original
+  // editor slot even when a faster escape changes its displayed rank.
   const reserved=new Map();
+  const targets=[];
   for(const placement of placements){
     if(placement.board!==board)continue;
+    if(placement.target){
+      targets.push({...placement.target,nickname:placement.nickname,manual:true,
+        challenge:true,completed:false,slot:placement.rank});
+      continue;
+    }
     const id=playerId(placement);
-    const original=placement.target?undefined:best.get(id);
+    const original=best.get(id);
     reserved.set(placement.rank,{
       ...original,nickname:placement.nickname,manual:true,
-      difficulty:original?.difficulty??board,
-      ...(placement.target?{...placement.target,challenge:true,completed:false}:{})
+      difficulty:original?.difficulty??board
     });
-    if(!placement.target)best.delete(id);
+    best.delete(id);
   }
-  const automatic=[...best.values()].sort(compareRuns);
+  const automatic=[...best.values(),...targets].sort(compareRuns);
   const rows=[];
   let index=0;
   for(let rank=1;rank<=10;rank++){

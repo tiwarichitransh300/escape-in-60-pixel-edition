@@ -40,7 +40,51 @@ const win=(nickname,difficulty,elapsedMs,moves=100)=>({
   nickname, difficulty, elapsedMs, moves, won:true, character:'orb'
 });
 
-test('a challenge reserves one slot, separate from a real win with the same name',async t=>{
+test('a faster escape takes first from a timed entry on each mode and Overall',async t=>{
+  const board=setup(t);
+  for(const difficulty of ['easy','medium','tough']){
+    board.clearLocal();
+    const target={difficulty,elapsed_ms:25000,moves:120};
+    const placements=[difficulty,'overall'].map(board=>({board,rank:1,nickname:'Pace',target}));
+    board.scores=async()=>({source:'local',records:board.local(),placements});
+    const slower=win('Late',difficulty,25010);
+    await board.submit(slower);
+    assert.deepEqual(await board.ranks(slower,'local'),{overall:2,difficulty:2});
+    const faster=win('Fast',difficulty,24990,180);
+    await board.submit(faster);
+    assert.deepEqual(await board.ranks(faster,'local'),{overall:1,difficulty:1});
+    for(const tab of [difficulty,'overall']){
+      const rows=await board.getTop(tab);
+      assert.deepEqual(rows.map(r=>[r.nickname,r.rank]),[['Fast',1],['Pace',2],['Late',3]]);
+      assert.equal(rows[1].slot,1);
+    }
+    assert.equal(board.local().length,2);
+  }
+});
+
+test('Overall keeps a 25-second Tough entry ahead of a 24.99-second Easy escape',async t=>{
+  const board=setup(t);
+  await board.submit(win('Quick','easy',24990));
+  const goal={board:'overall',rank:1,nickname:'Pace',target:{difficulty:'tough',elapsed_ms:25000,moves:200}};
+  assert.deepEqual(topPlayers(board.local(),'overall',[goal]).map(r=>r.nickname),['Pace','Quick']);
+});
+
+test('timed entries follow difficulty, moves and real-win tie breaks and can leave the top ten',async t=>{
+  const board=setup(t);
+  const goal={board:'overall',rank:1,nickname:'Ace',target:{difficulty:'medium',elapsed_ms:55250,moves:120}};
+  const second={...goal,rank:2,nickname:'Zen',target:{...goal.target,elapsed_ms:58000}};
+  const names=()=>topPlayers(board.local(),'overall',[goal,second]).map(row=>row.nickname);
+  for(const run of [win('Easy','easy',20000),win('Tough','tough',70000),
+    win('Tie','medium',55250,120),win('More','medium',55250,125),win('Few','medium',55250,110)]){
+    await board.submit(run);
+  }
+  assert.deepEqual(names(),['Tough','Few','Tie','Ace','More','Zen','Easy']);
+  for(let i=0;i<10;i++)await board.submit(win('Fast'+i,'medium',50000+i));
+  assert.equal(names().length,10);
+  assert.ok(!names().includes('Ace')&&!names().includes('Zen'));
+});
+
+test('a challenge ranks separately from a real win with the same name',async t=>{
   const board=setup(t);
   const run=win('Kai','tough',72781);
   await board.submit(run);

@@ -109,10 +109,12 @@ current PIN, type the new six-digit PIN twice and select **Save PIN**. Sign
 in again with the new PIN. The server replaces the encrypted vault while
 keeping the same signing key so existing placements remain valid.
 
-Choose a board and rank from 1 to 10, or select a row in the standings.
+Choose a board and slot from 1 to 10, or select a row in the standings.
 For a challenge, enter a nickname, time in seconds and moves, then choose
-**Save target**. For Overall, also choose the difficulty. A **Target** holds
-its position until removed and never counts as a recorded escape.
+**Save target**. For Overall, also choose the difficulty. The slot identifies
+the entry for editing. Its rank follows difficulty, time and moves like a
+recorded run. A real escape wins an exact tie with a target. Targets never
+count as recorded escapes.
 
 Leave both numbers blank to reserve a **Manual** position using a player's
 existing stats. New names show a dash for missing stats. Removing either

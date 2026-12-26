@@ -99,7 +99,7 @@
       <option value="tough">Tough</option><option value="medium">Medium</option>
       <option value="easy">Easy</option><option value="overall">Overall</option>
     </select></label>
-    <label>Rank<input id="placementRank" type="number" value="1" min="1" max="10" required></label>
+    <label>Slot / rank<input id="placementRank" type="number" value="1" min="1" max="10" required></label>
     <div id="boardPreview" aria-label="Current standings"></div>
     <label class="wide">Nickname<input id="placementName" minlength="3" maxlength="16" pattern="[a-zA-Z0-9_\-]{3,16}" required autocomplete="off" placeholder="Player ID"></label>
     <label>Target time (seconds)<input id="targetTime" type="number" step="0.01" min="0.01" max="76" inputmode="decimal" placeholder="e.g. 55.25"></label>
@@ -107,7 +107,7 @@
     <label class="wide" id="targetModeLabel" hidden>Target difficulty<select id="targetMode">
       <option value="tough">Tough</option><option value="medium">Medium</option><option value="easy">Easy</option>
     </select></label>
-    <p>Enter both numbers for a challenge target. Leave both blank to keep the player's recorded stats.</p>
+    <p>Enter time and moves to compete in the rankings. Leave both blank to pin a player at the selected rank.</p>
     <p id="placementInfo"></p>
     <button class="btn btn-primary btn-wide" type="submit">SAVE PLACEMENT</button>
   </form>

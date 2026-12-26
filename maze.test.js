@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {Maze} from '../maze.js';
+import {Maze} from './maze.js';
 const signatures=new Set();
 for(let i=0;i<500;i++){
   const {maze,points}=Maze.create();

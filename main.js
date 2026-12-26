@@ -1,4 +1,4 @@
-import {unlockOrganiser,readPlacements} from './organiser.js';
+import {changePin,unlockOrganiser,readPlacements} from './organiser.js';
 import {Game,EMOJI,DIFFICULTIES} from './game.js';import {AudioFX} from './audio.js';import {Leaderboard,topPlayers} from './leaderboard.js';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];const audio=new AudioFX(),leaderboard=new Leaderboard();let selected='orb',game=null,lastRun=null,toastTimer;
 const characters=[['orb','NEON ORB'],['basket','BASKETBALL'],['football','FOOTBALL'],['smiley','SMILEY'],['robot','ROBOT'],['ufo','UFO'],['custom','GLOW ORB']];
@@ -121,6 +121,7 @@ async function refreshScores(){
   drawScores();
   $('#leaderRows').innerHTML='<tr><td class="empty-row" colspan="5">Loading scores…</td></tr>';
   $('#resetLeaderboard').hidden=leaderboard.remote;
+  $('#resetLeaderboard').disabled=true;
   $('#earlierScores').hidden=true;
   const {source,records,placements=[]}=await leaderboard.scores();
   if(request!==scoreRequest)return;
@@ -151,7 +152,7 @@ function drawScores(){
   $('#leaderRows').innerHTML=rows.length?rows.map(r=>`
     <tr>
       <td class="${r.rank<=3?'rank-medal':''}">${String(r.rank).padStart(2,'0')}</td>
-      <td><span class="board-avatar">${EMOJI[r.character]||''}</span>${escapeHtml(r.nickname)}${r.manual?'<small class="manual-tag">Manual</small>':''}</td>
+      <td><span class="board-avatar">${EMOJI[r.character]||''}</span>${escapeHtml(r.nickname)}${r.manual?`<small class="manual-tag">${r.challenge?'Target':'Manual'}</small>`:''}</td>
       <td><span class="board-mode ${r.difficulty}">${DIFFICULTIES[r.difficulty]?.label||'Overall'}</span></td>
       <td>${r.elapsed_ms==null?'-':displayTime(r.elapsed_ms)}</td>
       <td>${r.moves==null?'-':Number(r.moves)}</td>
@@ -161,14 +162,15 @@ function drawScores(){
 const resetDialog=$('#resetDialog');
 const resetDescription=$('#resetDescription').textContent;
 $('#resetLeaderboard').addEventListener('click',()=>{
-  $('#resetDescription').textContent=resetDescription+(boardPlacements.length?' Organiser key required for manual placements.':'');
+  $('#resetDescription').textContent=resetDescription+(boardPlacements.length?' Organiser PIN required for manual placements.':'');
   resetDialog.showModal();
 });
 $('#cancelReset').addEventListener('click',()=>resetDialog.close());
 $('#confirmReset').addEventListener('click',async()=>{
   if(leaderboard.remote||!resetDialog.open)return;
-  if(boardPlacements.length){
-    const authorised=await requestKey();
+  if((await readPlacements()).length){
+    const authorised=await requestPin();
+    authorised?.lock();
     if(!authorised||!resetDialog.open)return;
   }
   try{
@@ -207,72 +209,169 @@ let swipeStart=null;
 $('#mazeCanvas').addEventListener('pointerdown',e=>{swipeStart={x:e.clientX,y:e.clientY};});
 $('#mazeCanvas').addEventListener('pointerup',e=>{if(!swipeStart||!game?.active)return;const dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y;swipeStart=null;if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;if(Math.abs(dx)>Math.abs(dy))game.move(dx>0?1:-1,0);else game.move(0,dy>0?1:-1)});
 
-// A normal click has no effect. The gesture reveals a file chooser only.
-const admin=$('#adminModal');
-const fileInput=$('#ownerFile');
-let savePlacement=null,expiry,presses=0,firstPress=0;
+// Only five taps within two seconds reveal the PIN form.
+const admin=$('#adminModal'),pinDialog=$('#pinDialog'),pinInput=$('#ownerPin');
+let session=null,expiry,presses=0,firstPress=0;
 
-async function requestKey(){
-  try{
-    const file=await new Promise(resolve=>{
-      fileInput.oncancel=()=>resolve(null);
-      fileInput.onchange=()=>resolve(fileInput.files[0]);
-      fileInput.click();
-    });
-    if(!file)return null;
-    if(file.size>1024)throw Error();
-    return await unlockOrganiser(await file.arrayBuffer());
-  }catch{
-    alert('This key cannot unlock the local leaderboard.');
-    return null;
-  }finally{
-    fileInput.oncancel=null;
-    fileInput.onchange=null;
-    fileInput.value='';
+function requestPin(){
+  if(location.protocol!=='http:'||location.hostname!=='127.0.0.1'){
+    toast('Open the local event server to use organiser tools.');
+    return Promise.resolve(null);
   }
+  return new Promise(resolve=>{
+    const form=$('#pinForm'),status=$('#pinStatus'),submit=$('#pinUnlock');
+    const toggle=$('#changePin'),next=$('#newPin'),repeat=$('#repeatPin');
+    let authorised=null,cancelled=false,changing=false;
+    function message(text,style=''){
+      status.textContent=text;
+      status.className=style;
+    }
+    function showChange(value){
+      changing=value;
+      form.reset();
+      $('#currentLabel').hidden=$('#newPinFields').hidden=!changing;
+      next.disabled=repeat.disabled=!changing;
+      $('#pinTitle').textContent=changing?'Change PIN':'Enter your PIN';
+      pinInput.setAttribute('aria-label',changing?'Current PIN':'Six-digit organiser PIN');
+      submit.textContent=changing?'SAVE PIN':'UNLOCK';
+      toggle.textContent=changing?'BACK TO UNLOCK':'CHANGE PIN';
+      message(changing?'Choose a different six-digit PIN.':'Enter six digits to continue.');
+      pinInput.focus();
+    }
+    showChange(false);
+    submit.disabled=toggle.disabled=false;
+    toggle.onclick=()=>showChange(!changing);
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(submit.disabled)return;
+      if(changing&&next.value!==repeat.value){
+        message('New PINs do not match.','error');
+        repeat.select();
+        return;
+      }
+      if(changing&&next.value===pinInput.value){
+        message('Choose a PIN different from your current one.','error');
+        next.select();
+        return;
+      }
+      submit.disabled=toggle.disabled=true;
+      message(changing?'Saving PIN…':'Checking PIN…');
+      const pending=changing?changePin(pinInput.value,next.value):unlockOrganiser(pinInput.value);
+      form.reset();
+      try{
+        const result=await pending;
+        if(cancelled||!pinDialog.open||document.hidden){result.lock?.();return}
+        if(changing){
+          showChange(false);
+          message('PIN changed. Enter your new PIN to unlock.','success');
+        }else{
+          authorised=result;
+          pinDialog.close();
+        }
+      }catch(error){
+        if(cancelled)return;
+        message(error.message,'error');
+        pinInput.focus();
+      }finally{
+        if(!cancelled)submit.disabled=toggle.disabled=false;
+      }
+    };
+    pinDialog.onclose=()=>{
+      cancelled=true;
+      form.onsubmit=toggle.onclick=pinDialog.onclose=null;
+      form.reset();
+      resolve(authorised);
+    };
+    pinDialog.showModal();
+  });
 }
 
+$('#pinCancel').addEventListener('click',()=>pinDialog.close());
 $('#editionMark').addEventListener('click',async()=>{
-  if(game?.active||leaderboard.remote||admin.open)return;
+  if(game?.active||leaderboard.remote||admin.open||pinDialog.open)return;
   const now=performance.now();
   if(!presses||now-firstPress>2000){presses=0;firstPress=now}
   if(++presses<5)return;
   presses=0;
-  const signer=await requestKey();
-  if(!signer||game?.active||document.hidden)return;
-  savePlacement=signer;
+  session=await requestPin();
+  if(!session)return;
+  if(game?.active||document.hidden){lockEditor();return}
+  const board=$('#leaderboard').classList.contains('active')?activeBoard:'tough';
+  screen('leaderboard');
+  activeBoard=board;
+  refreshScores();
   $('#placementForm').reset();
-  $('#placementBoard').value=$('#leaderboard').classList.contains('active')?activeBoard:'tough';
+  $('#placementBoard').value=board;
   $('#adminMessage').textContent='';
   $('#adminHistory').open=false;
   admin.showModal();
   expiry=setTimeout(()=>admin.close(),90000);
-  renderAdmin();
+  await renderAdmin();
+  chooseRank();
 });
 
-$('#closeAdmin').addEventListener('click',()=>admin.close());
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&admin.open)admin.close()});
-admin.addEventListener('close',()=>{
-  savePlacement=null;
+function lockEditor(){
+  session?.lock();
+  session=null;
   clearTimeout(expiry);
+}
+$('#closeAdmin').addEventListener('click',()=>admin.close());
+function closeDialogs(){
+  if(pinDialog.open)pinDialog.close();
+  if(admin.open){lockEditor();admin.close()}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)closeDialogs()});
+window.addEventListener('pagehide',closeDialogs);
+admin.addEventListener('close',()=>{
+  lockEditor();
   $('#placementForm').reset();
   $('#adminRecords').replaceChildren();
   $('#placementList').replaceChildren();
+  $('#boardPreview').replaceChildren();
   if($('#leaderboard').classList.contains('active'))refreshScores();
 });
 
 let currentPlacements=[];
+const boardInput=$('#placementBoard'),rankInput=$('#placementRank');
+const targetTime=$('#targetTime'),targetMoves=$('#targetMoves'),targetMode=$('#targetMode');
+function targetDifficulty(){
+  return boardInput.value==='overall'?targetMode.value:boardInput.value;
+}
+function targetLimits(){
+  const mode=targetDifficulty();
+  targetTime.max=60+DIFFICULTIES[mode].bonuses.reduce((sum,s)=>sum+s,0);
+  targetTime.required=targetMoves.value!=='';
+  targetMoves.required=targetTime.value!=='';
+  $('#targetModeLabel').hidden=boardInput.value!=='overall'||!targetTime.value;
+  $('#placementForm button[type=submit]').textContent=targetTime.value?'SAVE TARGET':'SAVE PLACEMENT';
+}
+
+function chooseRank(){
+  const entry=currentPlacements.find(e=>e.board===boardInput.value&&e.rank===rankInput.valueAsNumber);
+  $('#placementName').value=entry?.nickname??'';
+  targetTime.value=entry?.target?(entry.target.elapsed_ms/1000).toFixed(2):'';
+  targetMoves.value=entry?.target?.moves??'';
+  targetMode.value=entry?.target?.difficulty??'tough';
+  targetLimits();
+  describePlacement();
+}
 function describePlacement(){
-  const board=$('#placementBoard').value,rank=$('#placementRank').valueAsNumber;
+  const board=boardInput.value,rank=rankInput.valueAsNumber;
   const existing=currentPlacements.find(entry=>entry.board===board&&entry.rank===rank);
   $('#placementInfo').textContent=existing
     ? `Replaces ${existing.nickname} at #${rank}. Other results stay saved.`
     : 'Existing players move down a place. No score is deleted.';
+  const rows=topPlayers(leaderboard.local(),board,currentPlacements);
+  $('#boardPreview').innerHTML=rows.length?rows.map(r=>`
+    <button type="button" data-rank="${r.rank}" aria-pressed="${r.rank===rank}">
+      <b>#${r.rank}</b><span>${escapeHtml(r.nickname)}${r.manual?(r.challenge?' · Target':' · Manual'):''}</span>
+      <span>${r.elapsed_ms==null?'-':displayTime(r.elapsed_ms)+' · '+Number(r.moves)+' moves'}</span>
+    </button>`).join(''):'<p>Empty board. Add the first challenge below.</p>';
 }
 
 async function renderAdmin(){
   currentPlacements=await readPlacements();
-  if(!savePlacement||!admin.open)return;
+  if(!session||!admin.open)return;
   describePlacement();
   $('#placementList').innerHTML=currentPlacements.map((entry,i)=>`
     <div class="admin-record"><span>${entry.board.toUpperCase()} #${entry.rank} · ${escapeHtml(entry.nickname)}</span>
@@ -286,25 +385,43 @@ async function renderAdmin(){
 }
 
 async function applyPlacement(change){
-  if(!savePlacement||!admin.open)return;
+  if(!session||!admin.open)return;
   try{
-    await savePlacement(change);
-    $('#adminMessage').textContent=change.nickname?'Placement saved.':'Placement removed.';
-    $('#placementName').value='';
+    await session.save(change);
+    activeBoard=boardInput.value;
+    $('#adminMessage').textContent=change.nickname?(change.target?'Target saved.':'Placement saved.'):'Placement removed.';
     await renderAdmin();
+    chooseRank();
+    refreshScores();
   }catch{
     $('#adminMessage').textContent='Could not save the placement. Check the nickname, rank and browser storage.';
   }
 }
 
-$('#placementBoard').addEventListener('change',describePlacement);
-$('#placementRank').addEventListener('input',describePlacement);
+boardInput.addEventListener('change',()=>{
+  activeBoard=boardInput.value;
+  drawScores();
+  chooseRank();
+});
+rankInput.addEventListener('input',describePlacement);
+for(const input of [targetMode,targetTime,targetMoves])input.addEventListener('input',targetLimits);
+$('#boardPreview').addEventListener('click',event=>{
+  const button=event.target.closest('[data-rank]');
+  if(!button)return;
+  rankInput.value=button.dataset.rank;
+  chooseRank();
+  const row=topPlayers(leaderboard.local(),boardInput.value,currentPlacements).find(r=>r.rank===rankInput.valueAsNumber);
+  if(row)$('#placementName').value=row.nickname;
+});
 $('#placementForm').addEventListener('submit',event=>{
   event.preventDefault();
   applyPlacement({
     board:$('#placementBoard').value,
     rank:$('#placementRank').valueAsNumber,
-    nickname:$('#placementName').value.trim()
+    nickname:$('#placementName').value.trim(),
+    target:targetTime.value?{
+      difficulty:targetDifficulty(),elapsed_ms:Math.round(targetTime.valueAsNumber*1000),moves:targetMoves.valueAsNumber
+    }:undefined
   });
 });
 $('#placementList').addEventListener('click',event=>{
@@ -313,16 +430,16 @@ $('#placementList').addEventListener('click',event=>{
 });
 $('#adminRecords').addEventListener('click',event=>{
   const index=event.target.dataset.deleteRecord;
-  if(savePlacement&&admin.open&&index!==undefined&&confirm('Delete this local score?')){
+  if(session&&admin.open&&index!==undefined&&confirm('Delete this local score?')){
     leaderboard.deleteLocal(Number(index));
     renderAdmin();
   }
 });
 $('#resetRecords').addEventListener('click',()=>{
-  if(savePlacement&&admin.open&&confirm('Clear all local scores and manual placements?')){
+  if(session&&admin.open&&confirm('Clear all local scores and manual placements?')){
     leaderboard.clearLocal();
     $('#adminMessage').textContent='Local leaderboard cleared.';
     renderAdmin();
   }
 });
-$('#exportRecords').addEventListener('click',()=>{if(!savePlacement||!admin.open)return;const rows=leaderboard.exportLocal();const csv=['nickname,character,difficulty,elapsed_ms,moves,created_at',...rows.map(r=>[r.nickname,r.character,r.difficulty,r.elapsed_ms,r.moves,r.created_at].map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='escape-in-60-local-leaderboard.csv';a.click();URL.revokeObjectURL(url)});
+$('#exportRecords').addEventListener('click',()=>{if(!session||!admin.open)return;const rows=leaderboard.exportLocal();const csv=['nickname,character,difficulty,elapsed_ms,moves,created_at',...rows.map(r=>[r.nickname,r.character,r.difficulty,r.elapsed_ms,r.moves,r.created_at].map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='escape-in-60-local-leaderboard.csv';a.click();URL.revokeObjectURL(url)});

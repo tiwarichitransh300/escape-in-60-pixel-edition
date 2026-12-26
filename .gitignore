@@ -1,2 +1,3 @@
 # Never commit the organiser's private key.
 *.key
+*.vault

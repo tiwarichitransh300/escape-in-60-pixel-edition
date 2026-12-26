@@ -69,24 +69,50 @@
 </main>
 <div class="modal-backdrop" id="howModal"><div class="modal"><button class="modal-close" id="closeHow">×</button><div class="eyebrow">QUICK BRIEFING / 30 SECONDS</div><h2>THREE STEPS.<br><span>ONE WAY OUT.</span></h2><div class="how-steps"><div><b>01</b><strong>CHOOSE YOUR RUN</strong><p>Start with 60 seconds. Collect 1 key on Easy, 2 on Medium or 3 on Tough. On Tough, distant walls dim while keys and the portal stay visible.</p></div><div><b>02</b><strong>COLLECT GOLD KEYS</strong><p>Take them in any order. Medium adds 8 seconds on the first key. Tough adds 8, 5 and 3 seconds in turn.</p></div><div><b>03</b><strong>BEAT THE CLOCK</strong><p>Once you have every key, reach the open portal before time runs out.</p></div></div><button class="btn btn-primary btn-wide" id="gotIt">GOT IT - LET'S PLAY ↗</button></div></div>
 <div class="toast" id="toast" role="status"></div>
-<input type="file" id="ownerFile" accept=".key" hidden>
+<dialog id="pinDialog" aria-labelledby="pinTitle">
+  <form id="pinForm" autocomplete="off">
+    <div class="eyebrow">ORGANISER ACCESS</div>
+    <h3 id="pinTitle">Enter your PIN</h3>
+    <label for="ownerPin" id="currentLabel" hidden>Current PIN</label>
+    <input type="password" id="ownerPin" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6"
+           aria-label="Six-digit organiser PIN" aria-describedby="pinStatus" autocomplete="off" required autofocus>
+    <div id="newPinFields" hidden>
+      <label for="newPin">New PIN</label>
+      <input type="password" id="newPin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required disabled>
+      <label for="repeatPin">Confirm new PIN</label>
+      <input type="password" id="repeatPin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required disabled>
+    </div>
+    <p id="pinStatus" role="status">Enter six digits to continue.</p>
+    <div class="reset-actions">
+      <button class="btn btn-ghost" type="button" id="pinCancel">CANCEL</button>
+      <button class="btn btn-primary" type="submit" id="pinUnlock">UNLOCK</button>
+    </div>
+    <button type="button" id="changePin">CHANGE PIN</button>
+  </form>
+</dialog>
 <dialog id="adminModal" aria-labelledby="adminTitle">
   <button class="modal-close" id="closeAdmin" aria-label="Lock and close">×</button>
   <div class="eyebrow">ORGANISER TOOLS · LOCAL ONLY</div>
-  <h2 id="adminTitle">ARCADE <span>CONTROL</span></h2>
-  <p>Place a player on one board. Entries marked “Manual” keep the player's recorded time and moves when available.</p>
+  <h2 id="adminTitle">EDIT <span>LEADERBOARD</span></h2>
   <form id="placementForm">
     <label>Board<select id="placementBoard">
       <option value="tough">Tough</option><option value="medium">Medium</option>
       <option value="easy">Easy</option><option value="overall">Overall</option>
     </select></label>
     <label>Rank<input id="placementRank" type="number" value="1" min="1" max="10" required></label>
-    <label>Nickname<input id="placementName" minlength="3" maxlength="16" pattern="[a-zA-Z0-9_\-]{3,16}" required autocomplete="off" placeholder="Player ID"></label>
+    <div id="boardPreview" aria-label="Current standings"></div>
+    <label class="wide">Nickname<input id="placementName" minlength="3" maxlength="16" pattern="[a-zA-Z0-9_\-]{3,16}" required autocomplete="off" placeholder="Player ID"></label>
+    <label>Target time (seconds)<input id="targetTime" type="number" step="0.01" min="0.01" max="76" inputmode="decimal" placeholder="e.g. 55.25"></label>
+    <label>Moves<input id="targetMoves" type="number" min="1" max="500" inputmode="numeric" placeholder="e.g. 270"></label>
+    <label class="wide" id="targetModeLabel" hidden>Target difficulty<select id="targetMode">
+      <option value="tough">Tough</option><option value="medium">Medium</option><option value="easy">Easy</option>
+    </select></label>
+    <p>Enter both numbers for a challenge target. Leave both blank to keep the player's recorded stats.</p>
     <p id="placementInfo"></p>
     <button class="btn btn-primary btn-wide" type="submit">SAVE PLACEMENT</button>
   </form>
-  <div id="placementList"></div>
   <p id="adminMessage" role="status"></p>
+  <div id="placementList"></div>
   <details id="adminHistory">
     <summary id="adminSummary"></summary>
     <div class="admin-records" id="adminRecords"></div>

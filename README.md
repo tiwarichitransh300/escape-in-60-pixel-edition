@@ -4,13 +4,16 @@ A standalone browser arcade game built with HTML, CSS and vanilla JavaScript. Th
 
 ## Run locally
 
-Serve this folder over HTTP (ES modules do not reliably run from `file://`):
+For the event preview, run the built-in local server from this folder with
+Node.js 24. No package installation is required.
 
 ```bash
-python -m http.server 8000
+node server.mjs
 ```
 
-Open `http://localhost:8000`.
+Open `http://127.0.0.1:8060/`. Keep using the same URL and browser profile
+to keep your local leaderboard. A static server or GitHub Pages supports
+gameplay, but the PIN editor requires the local event server.
 
 ## Deploy on GitHub Pages
 
@@ -76,7 +79,7 @@ Node's built-in test runner and require no package installation.
 
 On the local leaderboard, **Reset leaderboard** followed by **Clear scores**
 erases all local runs, including those outside the top ten. If there are manual
-placements, clearing them also requires the organiser key. **Cancel** keeps the
+placements or targets, clearing them also requires the organiser PIN. **Cancel** keeps the
 scores. The reset button and organiser editor are disabled for shared rankings.
 
 Without Supabase credentials, the leaderboard is **LOCAL DEMO** and is stored in the current browser's localStorage. The organiser panel can delete records or clear this browser's local leaderboard, but it cannot clear records on other devices. Browser localStorage is not a secure global competition database.
@@ -91,16 +94,30 @@ to 76,000 ms. The external `submit-run` Edge Function must verify the submitted
 difficulty against the issued run, check earned bonuses, and save the verified
 `easy`, `medium` or `tough` value. Unclassified records are omitted from the view.
 
-The local organiser editor uses a separate private key file. Keep it off the
-shared machine during play and outside this repository and the web root. Only
-the corresponding public verification key is included in `organiser.js`.
-The editor locks on close, when the tab is hidden or after 90 seconds.
-It requires HTTPS or localhost for Web Crypto.
+### Local organiser access
 
-An organiser can reserve a rank from 1 to 10 on a single board. A manual
-placement is labelled and keeps any existing best time and move count on that
-board. New names show a dash for missing stats. Removing the placement restores
-automatic rankings. The CSV export contains the original runs.
+The host reads the encrypted `MLSC-Organiser.vault` from the parent directory
+of this checkout at startup. Keep it outside the repository and web root.
+Store the original private key offline. The server checks the six-digit PIN
+and signs changes locally. Only the public verification key ships in the game.
+Without the matching vault the game still runs with editing disabled.
+Five failed attempts trigger a 30-second cooldown. Closing the editor, hiding
+the tab or reaching 90 seconds locks the editor.
+
+To update the PIN, select **Change PIN** on the unlock screen. Enter the
+current PIN, type the new six-digit PIN twice and select **Save PIN**. Sign
+in again with the new PIN. The server replaces the encrypted vault while
+keeping the same signing key so existing placements remain valid.
+
+Choose a board and rank from 1 to 10, or select a row in the standings.
+For a challenge, enter a nickname, time in seconds and moves, then choose
+**Save target**. For Overall, also choose the difficulty. A **Target** holds
+its position until removed and never counts as a recorded escape.
+
+Leave both numbers blank to reserve a **Manual** position using a player's
+existing stats. New names show a dash for missing stats. Removing either
+kind of placement restores automatic rankings. CSV exports contain original
+runs only.
 
 Local storage is under the browser user's control. Signed placements do not
 prevent someone with access to the computer from deleting local data or
@@ -117,6 +134,7 @@ player.js
 game.js
 leaderboard.js
 organiser.js
+server.mjs
 audio.js
 sounds/theme.wav
 sounds/pickup.wav
@@ -125,5 +143,6 @@ supabase-schema.sql
 maze.test.js
 game.test.js
 leaderboard.test.js
+server.test.js
 audio.test.js
 ```

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Leaderboard, topPlayers} from './leaderboard.js';
-import {updatePlacements, unlockOrganiser} from './organiser.js';
+import {updatePlacements, createSigner} from './organiser.js';
 
 function setup(t,config={}) {
   const storage = new Map([['unrelated', 'keep']]);
@@ -38,6 +38,41 @@ test('reset clears every local score, including those below the top ten, and pre
 
 const win=(nickname,difficulty,elapsedMs,moves=100)=>({
   nickname, difficulty, elapsedMs, moves, won:true, character:'orb'
+});
+
+test('a challenge reserves one slot, separate from a real win with the same name',async t=>{
+  const board=setup(t);
+  const run=win('Kai','tough',72781);
+  await board.submit(run);
+  const records=board.local();
+  const target={difficulty:'tough',elapsed_ms:55250,moves:270};
+  const change={board:'tough',rank:1,nickname:'Kai',target};
+  const entries=updatePlacements([],change);
+  const [goal,real]=topPlayers(records,'tough',entries);
+  assert.equal(goal.challenge,true);
+  assert.equal(goal.completed,false);
+  assert.equal(goal.elapsed_ms,55250);
+  assert.equal(goal.moves,270);
+  assert.equal(real.elapsed_ms,72781);
+  assert.equal(real.rank,2);
+  assert.deepEqual(topPlayers(records,'overall',entries),topPlayers(records));
+  board.scores=async()=>({source:'local',records,placements:entries});
+  assert.deepEqual(await board.ranks(run,'local'),{overall:1,difficulty:2});
+  assert.deepEqual(updatePlacements(entries,{...change,nickname:null}),[]);
+  assert.deepEqual(board.local(),records);
+});
+
+test('challenge times match the board and available bonuses, and moves must be valid',()=>{
+  for(const [board,limit] of Object.entries({easy:60000,medium:68000,tough:76000})){
+    const target={difficulty:board,elapsed_ms:limit,moves:100};
+    const change={board,rank:1,nickname:'Pace',target};
+    assert.deepEqual(updatePlacements([],change),[change]);
+    assert.equal(updatePlacements([],{...change,board:'overall'})[0].target.difficulty,board);
+    for(const invalid of [{elapsed_ms:limit+10},{elapsed_ms:0},{moves:0},{moves:1.5},{moves:501},
+      {difficulty:board==='easy'?'tough':'easy'}]){
+      assert.throws(()=>updatePlacements([],{...change,target:{...target,...invalid}}),/Invalid target/);
+    }
+  }
 });
 
 test('manual placements never replace recorded times or spill over to other boards', async t=>{
@@ -80,7 +115,7 @@ test('board placements validate input and move a nickname instead of duplicating
 test('an unrelated key cannot sign in and unsigned local overrides are ignored', async t=>{
   const board=setup(t);
   const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
-  await assert.rejects(unlockOrganiser(await crypto.subtle.exportKey('pkcs8',pair.privateKey)));
+  await assert.rejects(createSigner(await crypto.subtle.exportKey('pkcs8',pair.privateKey)));
   const record={entries:[{board:'tough',rank:1,nickname:'Test'}],signature:'AAAA'};
   localStorage.setItem('escape60.pixel.placements.v1',JSON.stringify(record));
   assert.deepEqual(await board.getTop('tough'),[]);

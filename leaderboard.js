@@ -24,18 +24,18 @@ function bestByPlayer(records,board){
 
 export function topPlayers(records,board='overall',placements=[]){
   const best=bestByPlayer(records,board);
-  // Placements reserve a position on this board only. Preserve actual runs
-  // and never invent a completion, time or move count for a new name.
+  // A benchmark reserves a position independently of any player with that name.
   const reserved=new Map();
   for(const placement of placements){
     if(placement.board!==board)continue;
     const id=playerId(placement);
-    const original=best.get(id);
+    const original=placement.target?undefined:best.get(id);
     reserved.set(placement.rank,{
       ...original,nickname:placement.nickname,manual:true,
-      difficulty:original?.difficulty??board
+      difficulty:original?.difficulty??board,
+      ...(placement.target?{...placement.target,challenge:true,completed:false}:{})
     });
-    best.delete(id);
+    if(!placement.target)best.delete(id);
   }
   const automatic=[...best.values()].sort(compareRuns);
   const rows=[];
@@ -119,7 +119,7 @@ export class Leaderboard {
     if(scores.source!==source)return null;
     const place=board=>{
       const rows=topPlayers(scores.records,board,scores.placements);
-      return rows.find(row=>playerId(row)===playerId(run))?.rank??null;
+      return rows.find(row=>!row.challenge&&playerId(row)===playerId(run))?.rank??null;
     };
     return {overall:place('overall'),difficulty:place(run.difficulty)};
   }

@@ -137,7 +137,21 @@
   background: var(--panel); color: var(--ink); padding: 28px 22px;
   border: 3px solid var(--line); box-shadow: var(--pixel-shadow);
 }
-#adminModal::backdrop { background: #05091bec; }
+#adminModal::backdrop, #pinDialog::backdrop { background: #05091bec; }
+#pinDialog { width: min(390px,92vw); padding: 26px; color: var(--ink); background: var(--panel); border: 3px solid var(--line); box-shadow: var(--pixel-shadow); }
+#pinTitle { margin: 14px 0 20px; font: bold 23px 'Silkscreen',monospace; color: var(--yellow); }
+#pinForm input { width: 100%; text-align: center; letter-spacing: .65em; padding-left: .65em; }
+#pinForm label:not([hidden]) { display: block; margin: 12px 0 5px; font: 13px var(--mono); }
+#changePin { display: block; margin: 14px auto 0; background: none; border: 0; padding: 8px; color: var(--cyan); font: bold 13px var(--mono); text-decoration: underline; }
+#pinStatus.success { color: var(--cyan); }
+#pinStatus { color: var(--lav); font-size: 13px; min-height: 1.4em; }
+#pinStatus.error { color: #ff9fb1; }
+#boardPreview { grid-column: 1/-1; max-height: 146px; overflow: auto; border: 2px solid var(--line); background: var(--bg); }
+#boardPreview button { width: 100%; color: var(--ink); background: none; display: grid; grid-template-columns: 3ch 1fr auto; gap: 8px; align-items: center; border: 0; border-bottom: 1px solid var(--line); padding: 10px; text-align: left; font: 12px var(--mono); }
+#boardPreview button:hover, #boardPreview button[aria-pressed=true] { background: var(--panel-2); color: var(--cyan); }
+#boardPreview span { overflow-wrap: anywhere; }
+#boardPreview p { padding: 10px; }
+#boardPreview b { color: var(--yellow); }
 #adminModal h2 { font: bold 27px 'Silkscreen',monospace; letter-spacing: 0; }
 #adminModal p, #adminHistory { font-size: 13px; line-height: 1.5; color: var(--lav); }
 #adminModal .modal-close { width: 36px; height: 36px; top: 12px; right: 12px; }
@@ -147,7 +161,7 @@
   font: 16px var(--mono); width: 100%; margin-top: 5px; padding: 8px;
   border: 2px solid var(--line); background: var(--bg); color: var(--ink); min-height: 52px;
 }
-#placementForm label:last-of-type, #placementForm p, #placementForm button { grid-column: 1/-1; margin: 0; }
+#placementForm .wide, #placementForm p, #placementForm>button { grid-column: 1/-1; margin: 0; }
 #adminModal #adminMessage { color: var(--yellow); }
 #adminHistory summary { cursor: pointer; color: var(--cyan); padding: 10px 0; }
 @media(max-width:480px) {

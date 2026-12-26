@@ -3,6 +3,63 @@ import {test} from 'node:test';
 import {Game} from './game.js';
 import {Maze} from './maze.js';
 
+// Check the actual walls and every pickup order independently of the
+// generator's route estimate. Each search state includes the keys held.
+function shortestEscape(maze, {start, keys, exit}) {
+  const directions = [[0,-1], [1,0], [0,1], [-1,0]];
+  const allKeys = (1 << keys.length) - 1;
+  const cell = (x,y) => y * maze.cols + x;
+  const keyAt = new Map(keys.map((p,i) => [cell(p.x,p.y), 1 << i]));
+  const queue = [{...start, held: 0, moves: 0}];
+  const visited = new Set();
+  for (let i = 0; i < queue.length; i++) {
+    const {x,y,held,moves} = queue[i];
+    if (held === allKeys && x === exit.x && y === exit.y) return moves;
+    const state = cell(x,y) * (allKeys + 1) + held;
+    if (visited.has(state)) continue;
+    visited.add(state);
+    for (const [dir,[dx,dy]] of directions.entries()) {
+      if (maze.cells[y][x].t[dir]) continue;
+      const next = cell(x+dx,y+dy);
+      queue.push({x: x+dx, y: y+dy, held: held | (keyAt.get(next) ?? 0), moves: moves+1});
+    }
+  }
+  assert.fail('No route collects all keys and reaches the exit');
+}
+
+test('shortest winning routes get harder even after time bonuses', t => {
+  let seed = 12345;
+  t.mock.method(Math, 'random', () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 2**32;
+  });
+  let previousMaxPace = 0;
+  for (const [count,min,max,seconds] of [[1,72,94,60], [2,132,154,68], [3,196,222,76]]) {
+    assert.ok(min / seconds > previousMaxPace);
+    previousMaxPace = max / seconds;
+    for (let i = 0; i < 100; i++) {
+      const {maze,points,score} = Maze.create(count);
+      const moves = shortestEscape(maze,points);
+      assert.equal(moves, score);
+      assert.ok(moves >= min && moves <= max, `${count} keys took ${moves} moves`);
+      const {start,exit} = points;
+      const extra = moves - maze.distances(start)[exit.y][exit.x];
+      if (count === 1) assert.equal(extra, 0);
+      if (count === 2) assert.ok(extra >= 14 && extra <= 20);
+      if (count === 3) assert.ok(extra >= 36 && extra <= 44);
+    }
+  }
+});
+
+test('a run of mazes without side passages still gives a playable route in range', t => {
+  t.mock.method(Math, 'random', () => 0);
+  for (const [count,min,max] of [[2,132,154], [3,196,222]]) {
+    const {maze,points} = Maze.create(count);
+    const moves = shortestEscape(maze,points);
+    assert.ok(moves >= min && moves <= max);
+  }
+});
+
 // A single corridor forces the player through the locked exit, then across
 // keys in reverse array order. Only the order of pickup should affect time.
 function corridor(count) {

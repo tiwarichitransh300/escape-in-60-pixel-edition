@@ -31,11 +31,15 @@ Open `http://localhost:8000`.
 Choose a difficulty on the player setup screen. Easy is selected by default.
 Every run starts with 60 seconds and a new 19 × 19 maze.
 
-| Mode | Keys required | Time added in pickup order | Maximum time |
-| --- | ---: | --- | ---: |
-| Easy | 1 | None | 60 s |
-| Medium | 2 | +8 s on the first key only | 68 s |
-| Tough | 3 | +8 s, +5 s, +3 s | 76 s |
+| Mode | Keys required | Time added in pickup order | Maximum time | Shortest winning route |
+| --- | ---: | --- | ---: | ---: |
+| Easy | 1 | None | 60 s | 72-94 moves |
+| Medium | 2 | +8 s on the first key only | 68 s | 132-154 moves |
+| Tough | 3 | +8 s, +5 s, +3 s | 76 s | 196-222 moves |
+
+On Easy the key is on the direct path to the exit. Medium usually requires
+a short trip down a side passage. Tough takes you deeper into a side passage
+and requires a faster pace even after collecting all three bonuses.
 
 Collect the gold keys in any order. Each key adds its bonus to the remaining
 time once. When the portal opens, step onto it before the timer reaches zero.

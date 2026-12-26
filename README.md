@@ -1,4 +1,4 @@
-# ESCAPE IN 60 — Makeathon Pixel Edition
+# ESCAPE IN 60 - Makeathon Pixel Edition
 
 A standalone browser arcade game built with HTML, CSS and vanilla JavaScript. This is a separate edition; it does not modify the original `escape-in-60` repository.
 
@@ -47,7 +47,7 @@ across all modes by actual elapsed time, then by fewest moves.
 Run `node --test` from the repository root with Node.js 24. The tests use
 Node's built-in test runner and require no package installation.
 
-## Leaderboard and organiser tools — important limitation
+## Leaderboard and organiser tools - important limitation
 
 On the local leaderboard, anyone using the browser can select **Reset leaderboard**
 and then **Clear scores** to erase all local runs, including those outside the

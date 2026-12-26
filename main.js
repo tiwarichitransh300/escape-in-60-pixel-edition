@@ -37,7 +37,7 @@ function startGame(){
   game?.destroy();
   game=new Game({canvas:$('#mazeCanvas'),audio,onUpdate:updateHud,onEnd:finishRun});
   game.start(name,selected,difficulty);
-  $('#mazeSeed').textContent=`RUN — ${game.runId}`;
+  $('#mazeSeed').textContent=`RUN - ${game.runId}`;
 }
 function updateHud({time,moves,keysCollected,requiredKeys,unlocked,bonusSeconds}){
   $('#timer').innerHTML=`${Math.max(0,time).toFixed(1)}<span>s</span>`;
@@ -68,7 +68,7 @@ async function finishRun(run){
   $('#resultMessage').textContent=run.won?'The maze didn’t stand a chance.':'The exit was out there. Take another shot.';
   $('#resultTime').textContent=`${time}s`;
   $('#resultMoves').textContent=String(run.moves).padStart(3,'0');
-  $('#resultScore').textContent=run.won?String(Math.round(run.remainingMs)):'—';
+  $('#resultScore').textContent=run.won?String(Math.round(run.remainingMs)):'-';
   if(!run.won){
     $('#rankNote').textContent='Only successful escapes qualify for the leaderboard.';
     return;

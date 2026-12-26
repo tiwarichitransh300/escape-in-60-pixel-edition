@@ -1,0 +1,10 @@
+{
+  "name": "escape-in-60-pixel-edition",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Makeathon 9.0 pixel-themed browser arcade maze game",
+  "scripts": {
+    "test": "node tests/maze.test.js"
+  }
+}

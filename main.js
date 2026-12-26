@@ -1,13 +1,83 @@
-import {Game,EMOJI} from './game.js';import {AudioFX} from './audio.js';import {Leaderboard} from './leaderboard.js';
+import {Game,EMOJI,DIFFICULTIES} from './game.js';import {AudioFX} from './audio.js';import {Leaderboard} from './leaderboard.js';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];const audio=new AudioFX(),leaderboard=new Leaderboard();let selected='orb',game=null,lastRun=null,toastTimer;
 const characters=[['orb','NEON ORB'],['basket','BASKETBALL'],['football','FOOTBALL'],['smiley','SMILEY'],['robot','ROBOT'],['ufo','UFO'],['custom','GLOW ORB']];
 function screen(id){$$('.screen').forEach(s=>s.classList.toggle('active',s.id===id));window.scrollTo({top:0,behavior:'smooth'})}
 function toast(msg){const el=$('#toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2300)}
 function renderCharacters(){const grid=$('#characterGrid');grid.innerHTML=characters.map(([id,name])=>`<button class="character-option ${id===selected?'selected':''}" data-character="${id}" aria-pressed="${id===selected}"><span class="avatar">${EMOJI[id]}</span><small>${name}</small></button>`).join('');grid.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.character;renderCharacters();$('#selectedPreview').textContent=EMOJI[selected];$('#selectedName').textContent=characters.find(c=>c[0]===selected)[1]}))}
 function startSetup(){screen('setup');$('#nickname').focus()}
-function startGame(){const name=$('#nickname').value.trim();if(!/^[a-zA-Z0-9_-]{3,16}$/.test(name)){toast('Use 3–16 letters, numbers, _ or -.');$('#nickname').focus();return}$('#gameNickname').textContent=name.toUpperCase();$('#gameAvatar').textContent=EMOJI[selected];$('#mazeSeed').textContent=`RUN — ${String(Math.floor(Math.random()*900)+100)}`;screen('game');if(game)game.destroy();game=new Game({canvas:$('#mazeCanvas'),audio,onUpdate:updateHud,onEnd:finishRun});game.start(name,selected)}
-function updateHud({time,moves,key,unlocked}){$('#timer').innerHTML=`${Math.max(0,time).toFixed(1)}<span>s</span>`;$('#timer').classList.toggle('danger',time<15);$('#moveCount').textContent=String(moves).padStart(3,'0');if(key){$('#keyStatus').textContent='COLLECTED';$('#keyStatus').className='status-open';$('#objective1').className='done';$('#objective2').className='done';$('#objective3').className='active'}else{$('#keyStatus').textContent='LOCKED';$('#keyStatus').className='status-locked'}}
-async function finishRun(run){lastRun=run;screen('result');const time=(run.elapsedMs/1000).toFixed(1);$('#resultEmblem').textContent=run.won?'✦':'⌛';$('#resultEyebrow').textContent=run.won?'MISSION COMPLETE':'TIME EXPIRED';$('#resultTitle').innerHTML=run.won?'YOU<br><span>ESCAPED.</span>':'TIME<br><span>IS UP.</span>';$('#resultMessage').textContent=run.won?'The maze didn’t stand a chance.':'The exit was out there. Take another shot.';$('#resultTime').textContent=run.won?`${time}s`:'60.0s';$('#resultMoves').textContent=String(run.moves).padStart(3,'0');$('#resultScore').textContent=run.won?String(Math.max(0,60000-Math.round(run.elapsedMs))):'—';if(!run.won){$('#rankNote').textContent='Only successful escapes qualify for the leaderboard.';return}$('#rankNote').textContent='Saving your escape…';const mode=await leaderboard.submit(run);const rank=await leaderboard.rank(run);$('#rankNote').textContent=mode==='global'?(rank?`GLOBAL RANK: #${rank}`:'Run submitted to the global leaderboard.'):(rank?`LOCAL RANK: #${rank} · This device only.`:'Saved to this device’s local leaderboard.')}
+const selectedDifficulty=()=>$('input[name="difficulty"]:checked').value;
+function showBonusHint(){
+  const {bonuses}=DIFFICULTIES[selectedDifficulty()];
+  const rewards=bonuses.filter(seconds=>seconds>0);
+  let hint='60 seconds to escape. No time bonuses.';
+  if(rewards.length===1)hint=`+${rewards[0]}s on the first key only.`;
+  if(rewards.length>1)hint=rewards.map(s=>`+${s}s`).join(', ')+' in pickup order.';
+  $('#bonusHint').textContent=hint;
+}
+$$('input[name="difficulty"]').forEach(input=>input.addEventListener('change',showBonusHint));
+showBonusHint();
+
+let bonusTimer;
+function startGame(){
+  const name=$('#nickname').value.trim();
+  if(!/^[a-zA-Z0-9_-]{3,16}$/.test(name)){
+    toast('Use 3–16 letters, numbers, _ or -.');
+    $('#nickname').focus();
+    return;
+  }
+  const difficulty=selectedDifficulty();
+  const {label,bonuses}=DIFFICULTIES[difficulty];
+  $('#gameNickname').textContent=name.toUpperCase();
+  $('#gameAvatar').textContent=EMOJI[selected];
+  $('#gameDifficulty').textContent=label.toUpperCase();
+  $('#keyObjective').textContent=bonuses.length===1?'Collect 1 key':`Collect all ${bonuses.length} keys`;
+  clearTimeout(bonusTimer);
+  $('#timeBonus').textContent='';
+  screen('game');
+  game?.destroy();
+  game=new Game({canvas:$('#mazeCanvas'),audio,onUpdate:updateHud,onEnd:finishRun});
+  game.start(name,selected,difficulty);
+  $('#mazeSeed').textContent=`RUN — ${game.runId}`;
+}
+function updateHud({time,moves,keysCollected,requiredKeys,unlocked,bonusSeconds}){
+  $('#timer').innerHTML=`${Math.max(0,time).toFixed(1)}<span>s</span>`;
+  $('#timer').classList.toggle('danger',time<15);
+  $('#moveCount').textContent=String(moves).padStart(3,'0');
+  const progress=`${keysCollected}/${requiredKeys}`;
+  if($('#keyStatus').textContent!==progress){
+    $('#keyStatus').textContent=progress;
+    $('#exitStatus').textContent=unlocked?'EXIT OPEN':'EXIT LOCKED';
+    $('#exitStatus').className=unlocked?'status-open':'status-locked';
+    $('#objective1').className=unlocked?'done':'active';
+    $('#objective2').className=unlocked?'done':'';
+    $('#objective3').className=unlocked?'active':'';
+  }
+  if(bonusSeconds){
+    clearTimeout(bonusTimer);
+    $('#timeBonus').textContent=`+${bonusSeconds}s`;
+    bonusTimer=setTimeout(()=>$('#timeBonus').textContent='',1800);
+  }
+}
+async function finishRun(run){
+  lastRun=run;
+  screen('result');
+  const time=(run.elapsedMs/1000).toFixed(1);
+  $('#resultEmblem').textContent=run.won?'✦':'⌛';
+  $('#resultEyebrow').textContent=`${DIFFICULTIES[run.difficulty].label.toUpperCase()} · ${run.won?'MISSION COMPLETE':'TIME EXPIRED'}`;
+  $('#resultTitle').innerHTML=run.won?'YOU<br><span>ESCAPED.</span>':'TIME<br><span>IS UP.</span>';
+  $('#resultMessage').textContent=run.won?'The maze didn’t stand a chance.':'The exit was out there. Take another shot.';
+  $('#resultTime').textContent=`${time}s`;
+  $('#resultMoves').textContent=String(run.moves).padStart(3,'0');
+  $('#resultScore').textContent=run.won?String(Math.round(run.remainingMs)):'—';
+  if(!run.won){
+    $('#rankNote').textContent='Only successful escapes qualify for the leaderboard.';
+    return;
+  }
+  $('#rankNote').textContent='Saving your escape…';
+  const mode=await leaderboard.submit(run);
+  const rank=await leaderboard.rank(run);
+  $('#rankNote').textContent=mode==='global'?(rank?`GLOBAL RANK: #${rank}`:'Run submitted to the global leaderboard.'):(rank?`LOCAL RANK: #${rank} · This device only.`:'Saved to this device’s local leaderboard.');
+}
 async function renderLeaderboard(){screen('leaderboard');$('#leaderMode').textContent=leaderboard.mode();$('#leaderDisclaimer').textContent=leaderboard.remote?'Shared leaderboard · scores submitted to Supabase.':'Temporary local leaderboard · stored on this device only.';const rows=await leaderboard.getTop();$('#leaderRows').innerHTML=rows.length?rows.map((r,i)=>`<tr><td class="${i<3?'rank-medal':''}">${String(i+1).padStart(2,'0')}</td><td>${escapeHtml(r.nickname)}</td><td>${EMOJI[r.character]||'🟣'}</td><td>${(r.elapsed_ms/1000).toFixed(1)}s</td><td>${r.moves}</td></tr>`).join(''):'<tr><td colspan="5" class="empty-row">No escape records yet. Be the first.</td></tr>'}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('#playBtn').addEventListener('click',startSetup);$('#howBtn').addEventListener('click',()=>$('#howModal').classList.add('open'));$('#closeHow').addEventListener('click',()=>$('#howModal').classList.remove('open'));$('#gotIt').addEventListener('click',()=>{$('#howModal').classList.remove('open');startSetup()});$('#leaderBtn').addEventListener('click',renderLeaderboard);$('#leaderPlay').addEventListener('click',startSetup);$('#startBtn').addEventListener('click',startGame);$('#nickname').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});$('#quitBtn').addEventListener('click',()=>{if(game){game.destroy();game=null}screen('home')});$('#againBtn').addEventListener('click',startSetup);$('#homeBtn').addEventListener('click',()=>screen('home'));$$('[data-screen]').forEach(b=>b.addEventListener('click',()=>screen(b.dataset.screen)));

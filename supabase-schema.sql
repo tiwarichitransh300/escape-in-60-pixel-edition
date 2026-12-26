@@ -5,7 +5,8 @@ create table if not exists public.runs (
   id uuid primary key default gen_random_uuid(),
   nickname text not null check (char_length(nickname) between 3 and 16 and nickname ~ '^[A-Za-z0-9_-]+$'),
   character text not null check (character in ('orb','basket','football','smiley','robot','ufo','custom')),
-  elapsed_ms integer not null check (elapsed_ms between 1 and 60000),
+  -- Tough allows 60 + 15 + 8 + 5 seconds. Verify earned bonuses server-side.
+  elapsed_ms integer not null check (elapsed_ms between 1 and 88000),
   moves integer not null check (moves between 1 and 500),
   completed boolean not null default false,
   created_at timestamptz not null default now()

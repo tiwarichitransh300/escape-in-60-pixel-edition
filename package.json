@@ -5,6 +5,6 @@
   "type": "module",
   "description": "Makeathon 9.0 pixel-themed browser arcade maze game",
   "scripts": {
-    "test": "node maze.test.js"
+    "test": "node --test"
   }
 }

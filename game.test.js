@@ -27,33 +27,41 @@ function shortestEscape(maze, {start, keys, exit}) {
   assert.fail('No route collects all keys and reaches the exit');
 }
 
-test('shortest winning routes get harder even after time bonuses', t => {
+test('route lengths stay distinct and average pace increases after bonuses', t => {
   let seed = 12345;
   t.mock.method(Math, 'random', () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
     return seed / 2**32;
   });
-  let previousMaxPace = 0;
-  for (const [count,min,max,seconds] of [[1,72,94,60], [2,196,222,68], [3,284,322,76]]) {
-    assert.ok(min / seconds > previousMaxPace);
-    previousMaxPace = max / seconds;
-    for (let i = 0; i < 100; i++) {
+  let previousMaxMoves = 0, previousPace = 0;
+  const samples = 100;
+  for (const [count,min,max,seconds] of [[1,72,94,60], [2,196,222,68], [3,226,257,76]]) {
+    assert.ok(min > previousMaxMoves);
+    previousMaxMoves = max;
+    let totalMoves = 0;
+    for (let i = 0; i < samples; i++) {
       const {maze,points,score} = Maze.create(count);
       const moves = shortestEscape(maze,points);
+      totalMoves += moves;
       assert.equal(moves, score);
       assert.ok(moves >= min && moves <= max, `${count} keys took ${moves} moves`);
       const {start,exit} = points;
       const extra = moves - maze.distances(start)[exit.y][exit.x];
       if (count === 1) assert.equal(extra, 0);
       if (count === 2) assert.ok(extra >= 36 && extra <= 44);
-      if (count === 3) assert.ok(extra >= 84 && extra <= 108);
+      if (count === 3) assert.ok(extra >= 68 && extra <= 88);
     }
+    const average = totalMoves / samples;
+    assert.ok(average / seconds > previousPace);
+    previousPace = average / seconds;
+    // Tough previously averaged 300 moves. Allow small sampling variation.
+    if (count === 3) assert.ok(Math.abs(average - 300 * 0.8) <= 4);
   }
 });
 
 test('a run of mazes without side passages still gives a playable route in range', t => {
   t.mock.method(Math, 'random', () => 0);
-  for (const [count,min,max] of [[2,196,222], [3,284,322]]) {
+  for (const [count,min,max] of [[2,196,222], [3,226,257]]) {
     const {maze,points} = Maze.create(count);
     const moves = shortestEscape(maze,points);
     assert.ok(moves >= min && moves <= max);

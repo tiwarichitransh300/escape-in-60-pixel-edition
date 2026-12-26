@@ -1,9 +1,9 @@
-// Indexed by number of keys. Even with every bonus, each mode requires
-// a faster pace than the previous one. Side depths are one-way distances.
+// Indexed by key count. Route lengths include the return trip from each
+// side passage. Side depths are one-way distances.
 const ROUTES={
   1:{minMoves:72, maxMoves:94, minSide:0, maxSide:0},
   2:{minMoves:196,maxMoves:222,minSide:18,maxSide:22},
-  3:{minMoves:284,maxMoves:322,minSide:21,maxSide:27}
+  3:{minMoves:226,maxMoves:257,minSide:17,maxSide:22}
 };
 
 export class Maze {

@@ -37,7 +37,7 @@ Every run starts with 60 seconds and a new maze.
 | --- | ---: | --- | ---: | ---: |
 | Easy | 1 | None | 60 s | 72-94 moves |
 | Medium | 2 | +8 s on the first key only | 68 s | 196-222 moves |
-| Tough | 3 | +8 s, +5 s, +3 s | 76 s | 284-322 moves |
+| Tough | 3 | +8 s, +5 s, +3 s | 76 s | 226-257 moves |
 
 Easy and Medium have 19 × 19 mazes. Easy puts the key on the direct path to
 the exit. Medium adds a deep side passage. Tough expands the maze to 21 × 21

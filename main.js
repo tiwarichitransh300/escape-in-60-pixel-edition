@@ -152,7 +152,7 @@ function drawScores(){
   $('#leaderRows').innerHTML=rows.length?rows.map(r=>`
     <tr>
       <td class="${r.rank<=3?'rank-medal':''}">${String(r.rank).padStart(2,'0')}</td>
-      <td><span class="board-avatar">${EMOJI[r.character]||''}</span>${escapeHtml(r.nickname)}${r.manual?`<small class="manual-tag">${r.challenge?'Target':'Manual'}</small>`:''}</td>
+      <td><span class="board-avatar">${EMOJI[r.character]||''}</span>${escapeHtml(r.nickname)}${r.manual&&!r.challenge?'<small class="manual-tag">Manual</small>':''}</td>
       <td><span class="board-mode ${r.difficulty}">${DIFFICULTIES[r.difficulty]?.label||'Overall'}</span></td>
       <td>${r.elapsed_ms==null?'-':displayTime(r.elapsed_ms)}</td>
       <td>${r.moves==null?'-':Number(r.moves)}</td>

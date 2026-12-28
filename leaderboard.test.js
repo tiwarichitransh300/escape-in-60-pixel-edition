@@ -106,8 +106,9 @@ test('a challenge ranks separately from a real win with the same name',async t=>
   assert.deepEqual(board.local(),records);
 });
 
-test('challenge times match the board and available bonuses, and moves must be valid',()=>{
-  for(const [board,limit] of Object.entries({easy:60000,medium:68000,tough:76000})){
+test('new challenges use the same 60-second limit on each board and validate moves',()=>{
+  const limit=60000;
+  for(const board of ['easy','medium','tough']){
     const target={difficulty:board,elapsed_ms:limit,moves:100};
     const change={board,rank:1,nickname:'Pace',target};
     assert.deepEqual(updatePlacements([],change),[change]);
@@ -117,6 +118,25 @@ test('challenge times match the board and available bonuses, and moves must be v
       assert.throws(()=>updatePlacements([],{...change,target:{...target,...invalid}}),/Invalid target/);
     }
   }
+});
+
+test('organiser avatars apply to targets and pinned rows without changing recorded runs',async t=>{
+  const board=setup(t);
+  await board.submit(win('Sky','medium',28000));
+  const records=board.local();
+  const pinned={board:'medium',rank:1,nickname:'Sky',character:'ufo'};
+  const target={board:'medium',rank:2,nickname:'Ace',character:'robot',
+    target:{difficulty:'medium',elapsed_ms:25000,moves:110}};
+  const entries=updatePlacements(updatePlacements([],pinned),target);
+  const rows=topPlayers(records,'medium',entries);
+  assert.deepEqual(rows.map(r=>[r.nickname,r.character,r.elapsed_ms]),[['Sky','ufo',28000],['Ace','robot',25000]]);
+  assert.equal(topPlayers(records,'overall',entries)[0].character,'orb');
+  assert.equal(records[0].character,'orb');
+  const noOverride=updatePlacements(entries,{...pinned,character:undefined});
+  assert.equal(topPlayers(records,'medium',noOverride)[0].character,'orb');
+  const removed=updatePlacements(entries,{...pinned,nickname:null});
+  assert.deepEqual(topPlayers(records,'medium',removed).map(r=>r.character),['robot','orb']);
+  assert.deepEqual(board.local(),records);
 });
 
 test('manual placements never replace recorded times or spill over to other boards', async t=>{

@@ -1,3 +1,5 @@
+import {EMOJI} from './game.js';
+
 // The browser stores signed placements and has only the public verification key.
 const PUBLIC_KEY='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkPADebtNc3iLoMQ5xE6ApEBZ6QCZ8RnMz3b2cRdPelOWQw2uBOmduij5xUQjyUoNZUwc30plQjXwwh4SKNpN2w==';
 const curve={name:'ECDSA',namedCurve:'P-256'};
@@ -47,7 +49,19 @@ export async function readPlacements(){
   return [];
 }
 
-export function updatePlacements(entries,{board,rank,nickname,target}){
+export function updatePlacements(entries,change){
+  return applyPlacement(entries,change,60000);
+}
+
+// Revalidate previously saved entries with the old limits when the local
+// server re-signs a board. A new edit always uses the fixed 60-second limit.
+export function restorePlacements(entries){
+  const previousLimits={easy:60000,medium:68000,tough:76000};
+  return entries.reduce((list,entry)=>applyPlacement(list,entry,
+    previousLimits[entry.target?.difficulty]??60000),[]);
+}
+
+function applyPlacement(entries,{board,rank,nickname,character,target},limit){
   if(!boards.includes(board)||!Number.isInteger(rank)||rank<1||rank>10)throw Error('Invalid board or rank');
   if(nickname!==null&&(typeof nickname!=='string'||!/^[a-zA-Z0-9_-]{3,16}$/.test(nickname)))throw Error('Invalid nickname');
   const next=entries.filter(entry=>entry.board!==board||(
@@ -55,10 +69,13 @@ export function updatePlacements(entries,{board,rank,nickname,target}){
   ));
   if(nickname!==null){
     const placement={board,rank,nickname};
+    if(character!==undefined){
+      if(typeof character!=='string'||!Object.hasOwn(EMOJI,character))throw Error('Invalid character');
+      placement.character=character;
+    }
     if(target){
       const {elapsed_ms,moves,difficulty}=target;
-      const limit={easy:60000,medium:68000,tough:76000}[difficulty];
-      if(!Number.isInteger(limit)||(board!=='overall'&&board!==difficulty)
+      if(!['easy','medium','tough'].includes(difficulty)||(board!=='overall'&&board!==difficulty)
         ||!Number.isInteger(elapsed_ms)||elapsed_ms<10||elapsed_ms>limit
         ||!Number.isInteger(moves)||moves<1||moves>500)throw Error('Invalid target');
       placement.target={difficulty,elapsed_ms,moves};

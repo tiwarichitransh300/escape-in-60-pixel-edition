@@ -1,4 +1,5 @@
 import {changePin,unlockOrganiser,readPlacements,organiserMode} from './organiser.js';
+import {ROUTES} from './maze.js';
 import {Game,EMOJI,DIFFICULTIES} from './game.js';import {AudioFX} from './audio.js';import {Leaderboard,topPlayers} from './leaderboard.js';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];const audio=new AudioFX(),leaderboard=new Leaderboard();let selected='orb',game=null,lastRun=null,toastTimer;
 const characters=[['orb','NEON ORB'],['basket','BASKETBALL'],['football','FOOTBALL'],['smiley','SMILEY'],['robot','ROBOT'],['ufo','UFO'],['custom','GLOW ORB']];
@@ -7,20 +8,20 @@ function toast(msg){const el=$('#toast');el.textContent=msg;el.classList.add('sh
 function renderCharacters(){const grid=$('#characterGrid');grid.innerHTML=characters.map(([id,name])=>`<button class="character-option ${id===selected?'selected':''}" data-character="${id}" aria-pressed="${id===selected}"><span class="avatar">${EMOJI[id]}</span><small>${name}</small></button>`).join('');grid.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.character;renderCharacters();$('#selectedPreview').textContent=EMOJI[selected];$('#selectedName').textContent=characters.find(c=>c[0]===selected)[1]}))}
 function startSetup(){audio.prepare();screen('setup');$('#nickname').focus()}
 const selectedDifficulty=()=>$('input[name="difficulty"]:checked').value;
-function showBonusHint(){
+function showDifficulty(){
   const mode=selectedDifficulty();
-  const {bonuses}=DIFFICULTIES[mode];
-  $('#mazeSize').textContent=mode==='tough'?'21 × 21 MAZE':'19 × 19 MAZE';
-  const rewards=bonuses.filter(seconds=>seconds>0);
-  let hint='60 seconds to escape. No time bonuses.';
-  if(rewards.length===1)hint=`Deep detour. +${rewards[0]}s on the first key only.`;
-  if(rewards.length>1)hint='Low light. Two detours. '+rewards.map(s=>`+${s}s`).join(', ')+' in pickup order.';
-  $('#bonusHint').textContent=hint;
+  const {size}=ROUTES[DIFFICULTIES[mode].keys];
+  $('#mazeSize').textContent=`${size} × ${size} MAZE`;
+  const hint={
+    easy:'One key. Follow the green bolts to speed up.',
+    medium:'Two keys. Dodge red enemies to stay fast.',
+    tough:'Three keys. Steer through dim corridors.'
+  };
+  $('#modeHint').textContent=hint[mode]+' 60 seconds.';
 }
-$$('input[name="difficulty"]').forEach(input=>input.addEventListener('change',showBonusHint));
-showBonusHint();
+$$('input[name="difficulty"]').forEach(input=>input.addEventListener('change',showDifficulty));
+showDifficulty();
 
-let bonusTimer;
 function startGame(){
   const name=$('#nickname').value.trim();
   if(!/^[a-zA-Z0-9_-]{3,16}$/.test(name)){
@@ -29,37 +30,39 @@ function startGame(){
     return;
   }
   const difficulty=selectedDifficulty();
-  const {label,bonuses}=DIFFICULTIES[difficulty];
+  const {label,keys}=DIFFICULTIES[difficulty];
   $('#gameNickname').textContent=name.toUpperCase();
   $('#gameAvatar').textContent=EMOJI[selected];
   $('#legendRunner').textContent=EMOJI[selected];
   $('#gameDifficulty').textContent=label.toUpperCase();
-  $('#keyObjective').textContent=bonuses.length===1?'Collect 1 key':`Collect all ${bonuses.length} keys`;
-  clearTimeout(bonusTimer);
-  $('#timeBonus').textContent='';
+  $('#keyObjective').textContent=keys===1?'Collect 1 key':`Collect all ${keys} keys`;
+
   screen('game');
   game?.destroy();
   game=new Game({canvas:$('#mazeCanvas'),audio,onUpdate:updateHud,onEnd:finishRun});
   game.start(name,selected,difficulty);
   $('#mazeSeed').textContent=`RUN - ${game.runId}`;
 }
-function updateHud({time,moves,keysCollected,requiredKeys,unlocked,bonusSeconds}){
-  $('#timer').innerHTML=`${Math.max(0,time).toFixed(1)}<span>s</span>`;
-  $('#timer').classList.toggle('danger',time<15);
-  $('#moveCount').textContent=String(moves).padStart(3,'0');
+function updateHud({time,moves,keysCollected,requiredKeys,unlocked,effect,speed,effectSeconds}){
+  const seconds=time.toFixed(1);
+  if($('#timer').firstChild.nodeValue!==seconds)$('#timer').firstChild.nodeValue=seconds;
+  $('#timer').classList.toggle('danger',time<=20);
+  const steps=String(moves).padStart(3,'0');
+  if($('#moveCount').textContent!==steps)$('#moveCount').textContent=steps;
   const progress=`${keysCollected}/${requiredKeys}`;
   if($('#keyStatus').textContent!==progress){
     $('#keyStatus').textContent=progress;
-    $('#exitStatus').textContent=unlocked?'EXIT OPEN':'EXIT LOCKED';
+    $('#exitStatus').textContent=unlocked?'GATE OPEN':'GATE HIDDEN';
     $('#exitStatus').className=unlocked?'status-open':'status-locked';
     $('#objective1').className=unlocked?'done':'active';
     $('#objective2').className=unlocked?'done':'';
     $('#objective3').className=unlocked?'active':'';
   }
-  if(bonusSeconds){
-    clearTimeout(bonusTimer);
-    $('#timeBonus').textContent=`+${bonusSeconds}s`;
-    bonusTimer=setTimeout(()=>$('#timeBonus').textContent='',1800);
+  const status=$('#speedStatus');
+  const message=effect?`${effect==='boost'?'BOOST':'SLOW'} ${speed}× · ${effectSeconds}s`:'SPEED 1×';
+  if(status.textContent!==message){
+    status.textContent=message;
+    status.className=effect||'';
   }
 }
 async function finishRun(run){
@@ -193,19 +196,19 @@ $('#musicToggle').addEventListener('click',event=>{
   event.currentTarget.setAttribute('aria-pressed',String(audio.musicEnabled));
 });
 function toggleSound(){audio.setEnabled(!audio.enabled);const label=audio.enabled?'♫':'♪';$('#soundToggle').textContent=label;$('#gameSound').textContent=label;toast(audio.enabled?'Sound on':'Sound muted')}$('#soundToggle').addEventListener('click',toggleSound);$('#gameSound').addEventListener('click',toggleSound);
-const directions={ArrowUp:[0,-1],w:[0,-1],W:[0,-1],ArrowDown:[0,1],s:[0,1],S:[0,1],ArrowLeft:[-1,0],a:[-1,0],A:[-1,0],ArrowRight:[1,0],d:[1,0],D:[1,0]};window.addEventListener('keydown',e=>{if(!game?.active)return;const dir=directions[e.key];if(dir){e.preventDefault();game.move(...dir)}});
+const directions={ArrowUp:[0,-1],w:[0,-1],W:[0,-1],ArrowDown:[0,1],s:[0,1],S:[0,1],ArrowLeft:[-1,0],a:[-1,0],A:[-1,0],ArrowRight:[1,0],d:[1,0],D:[1,0]};window.addEventListener('keydown',e=>{if(!game?.active)return;const dir=directions[e.key];if(dir){e.preventDefault();if(!e.repeat)game.move(...dir)}});
 renderCharacters();$('#selectedPreview').textContent=EMOJI[selected];
 
-// Mobile hold-to-move and swipe navigation.
+// One tap or swipe sets a heading. The game clock drives movement.
 const mobileDirs={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 $$('.mobile-controls button').forEach(btn=>{
- let repeat=null;
- const dir=()=>mobileDirs[btn.dataset.dir];
- const stop=()=>{if(repeat)clearInterval(repeat);repeat=null};
- btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture?.(e.pointerId);if(game?.active){game.move(...dir());repeat=setInterval(()=>{if(game?.active)game.move(...dir());else stop()},145)}});
- ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,stop));
+ btn.addEventListener('pointerdown',e=>{
+   e.preventDefault();
+   if(game?.active)game.move(...mobileDirs[btn.dataset.dir]);
+ });
 });
 let swipeStart=null;
+$('#mazeCanvas').addEventListener('pointercancel',()=>{swipeStart=null});
 $('#mazeCanvas').addEventListener('pointerdown',e=>{swipeStart={x:e.clientX,y:e.clientY};});
 $('#mazeCanvas').addEventListener('pointerup',e=>{if(!swipeStart||!game?.active)return;const dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y;swipeStart=null;if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;if(Math.abs(dx)>Math.abs(dy))game.move(dx>0?1:-1,0);else game.move(0,dy>0?1:-1)});
 
@@ -336,13 +339,13 @@ admin.addEventListener('close',()=>{
 
 let currentPlacements=[];
 const boardInput=$('#placementBoard'),rankInput=$('#placementRank');
+const runnerInput=$('#placementCharacter');
+for(const [id,name] of characters)runnerInput.add(new Option(EMOJI[id]+' '+name,id));
 const targetTime=$('#targetTime'),targetMoves=$('#targetMoves'),targetMode=$('#targetMode');
 function targetDifficulty(){
   return boardInput.value==='overall'?targetMode.value:boardInput.value;
 }
 function targetLimits(){
-  const mode=targetDifficulty();
-  targetTime.max=60+DIFFICULTIES[mode].bonuses.reduce((sum,s)=>sum+s,0);
   targetTime.required=targetMoves.value!=='';
   targetMoves.required=targetTime.value!=='';
   $('#targetModeLabel').hidden=boardInput.value!=='overall'||!targetTime.value;
@@ -352,6 +355,7 @@ function targetLimits(){
 function chooseRank(){
   const entry=currentPlacements.find(e=>e.board===boardInput.value&&e.rank===rankInput.valueAsNumber);
   $('#placementName').value=entry?.nickname??'';
+  runnerInput.value=entry?.character??'';
   targetTime.value=entry?.target?(entry.target.elapsed_ms/1000).toFixed(2):'';
   targetMoves.value=entry?.target?.moves??'';
   targetMode.value=entry?.target?.difficulty??'tough';
@@ -367,7 +371,7 @@ function describePlacement(){
   const rows=topPlayers(leaderboard.local(),board,currentPlacements);
   $('#boardPreview').innerHTML=rows.length?rows.map(r=>`
     <button type="button" data-rank="${r.rank}" data-slot="${r.slot??r.rank}" aria-pressed="${r.manual&&(r.slot??r.rank)===rank}">
-      <b>#${r.rank}</b><span>${escapeHtml(r.nickname)}${r.manual?(r.challenge?' · Target':' · Manual'):''}</span>
+      <b>#${r.rank}</b><span>${EMOJI[r.character]||''} ${escapeHtml(r.nickname)}${r.manual?(r.challenge?' · Target':' · Manual'):''}</span>
       <span>${r.elapsed_ms==null?'-':displayTime(r.elapsed_ms)+' · '+Number(r.moves)+' moves'}</span>
     </button>`).join(''):'<p>Empty board. Add the first challenge below.</p>';
 }
@@ -416,6 +420,7 @@ $('#boardPreview').addEventListener('click',event=>{
   const row=topPlayers(leaderboard.local(),boardInput.value,currentPlacements).find(r=>r.rank===Number(button.dataset.rank));
   if(row&&!row.manual){
     $('#placementName').value=row.nickname;
+    runnerInput.value=row.character??'';
     targetTime.value=targetMoves.value='';
     targetLimits();
   }
@@ -426,6 +431,7 @@ $('#placementForm').addEventListener('submit',event=>{
     board:$('#placementBoard').value,
     rank:$('#placementRank').valueAsNumber,
     nickname:$('#placementName').value.trim(),
+    character:runnerInput.value||undefined,
     target:targetTime.value?{
       difficulty:targetDifficulty(),elapsed_ms:Math.round(targetTime.valueAsNumber*1000),moves:targetMoves.valueAsNumber
     }:undefined

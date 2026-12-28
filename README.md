@@ -26,36 +26,38 @@ hosted verifier. The local event server works independently.
 ## Controls
 
 - Pick a runner during setup. The maze, HUD and map legend show your selection.
-- Desktop: Arrow keys or WASD. Hold a key for continuous movement.
-- Mobile: Hold a directional pad button or swipe on the maze.
+- Press an arrow or WASD, tap the directional pad, or swipe once to start
+  moving. Your runner follows bends, goes straight through crossings and
+  stops at dead ends or blocked junctions. Steer early to queue a turn.
 - Use **Music** during setup to toggle the background loop without losing
   pickup and escape sounds. The speaker control in the header or game HUD
-  mutes everything. Music starts with the run and stops on quit, win or loss.
+  mutes everything. The music accelerates for the final 20 seconds and
+  stops on quit, win or loss.
 
 ## Difficulty and competition rules
 
 Choose a difficulty on the player setup screen. Easy is selected by default.
-Every run starts with 60 seconds and a new maze.
+Every run has a new maze and a fixed 60-second clock.
 
-| Mode | Keys required | Time added in pickup order | Maximum time | Shortest winning route |
-| --- | ---: | --- | ---: | ---: |
-| Easy | 1 | None | 60 s | 72-94 moves |
-| Medium | 2 | +8 s on the first key only | 68 s | 196-222 moves |
-| Tough | 3 | +8 s, +5 s, +3 s | 76 s | 226-257 moves |
+| Mode | Keys | Maze | Shortest winning route |
+| --- | ---: | ---: | ---: |
+| Easy | 1 | 13 × 13 | 62-80 moves |
+| Medium | 2 | 16 × 16 | 132-156 moves |
+| Tough | 3 | 18 × 18 | 192-218 moves |
 
-Easy and Medium have 19 × 19 mazes. Easy puts the key on the direct path to
-the exit. Medium adds a deep side passage. Tough expands the maze to 21 × 21
-and normally requires two separate detours. Your runner lights up nearby
-walls while distant corridors dim. Keys and the portal stay visible.
+Each maze has at least two forks with a choice between a green bolt and a
+red enemy. A bolt speeds you up by 45% for 3 seconds with a rising sound.
+An enemy slows you by 35% for 1.8 seconds with a low crunch. Each disappears
+on contact. The latest effect replaces the previous one. Both routes rejoin,
+and you can always finish without hitting an enemy.
 
-Collect the gold keys in any order. Each key adds its bonus to the remaining
-time once. When the portal opens, step onto it before the timer reaches zero.
-The score shows the milliseconds left at escape. The leaderboard ranks
-successful escapes by difficulty and elapsed time.
+On Tough, distant corridors dim. Collect all gold keys in any order to reveal
+the gate, then reach it before time runs out. Keys never add time. The score
+shows the milliseconds left at escape.
 
 ### Rankings
 
-- **Overall** puts every Tough escape ahead of Medium, then Easy. A 65-second
+- **Overall** puts every Tough escape ahead of Medium, then Easy. A 55-second
   Tough win outranks a 20-second Easy win.
 - **Easy**, **Medium** and **Tough** each show that mode's best escapes.
 - Each board shows ten unique players. Within a mode, the fastest time in
@@ -89,9 +91,8 @@ To enable a shared leaderboard, configure a Supabase project and a server-side `
 For shared rankings, the sample schema targets PostgreSQL 15 or later. It
 adds a nullable `difficulty` column for compatibility with historical rows
 and a `leaderboard_best` view that returns up to ten players per mode.
-Existing databases with a 60,000 ms limit also need their constraint updated
-to 76,000 ms. The external `submit-run` Edge Function must verify the submitted
-difficulty against the issued run, check earned bonuses, and save the verified
+The external `submit-run` Edge Function should enforce the 60-second limit
+for new submissions, verify the difficulty against the issued run and save the
 `easy`, `medium` or `tough` value. Unclassified records are omitted from the view.
 
 ### Organiser access on the published game
@@ -123,6 +124,8 @@ in again with the new PIN. The server replaces the encrypted vault while
 keeping the same signing key so existing placements remain valid.
 
 Choose a board and slot from 1 to 10, or select a row in the standings.
+Select a **Runner emoji** to display next to the name on that board. The
+seven choices match the game runners. The recorded run stays unchanged.
 For a challenge, enter a nickname, time in seconds and moves, then choose
 **Save target**. For Overall, also choose the difficulty. The slot identifies
 the entry for editing. Its rank follows difficulty, time and moves like a

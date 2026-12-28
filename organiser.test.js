@@ -1,8 +1,33 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {organiserMode,unlockOrganiser,changePin} from './organiser.js';
+import {organiserMode,unlockOrganiser,changePin,updatePlacements,restorePlacements} from './organiser.js';
 
 const game='https://tiwarichitransh300.github.io/escape-in-60-pixel-edition/';
+
+test('placements accept every runner ID, reject arbitrary values and keep legacy data intact',()=>{
+  const change={board:'easy',rank:2,nickname:'Runner'};
+  assert.deepEqual(updatePlacements([],change),[change]);
+  for(const character of ['orb','basket','football','smiley','robot','ufo','custom']){
+    const saved=updatePlacements([],{...change,character});
+    assert.equal(saved[0].character,character);
+    assert.deepEqual(restorePlacements(saved),saved);
+  }
+  for(const character of ['','unknown','__proto__','constructor',null,['orb'],42]){
+    assert.throws(()=>updatePlacements([],{...change,character}),/Invalid character/);
+  }
+});
+
+test('updating a different placement preserves targets from the previous timer rules',()=>{
+  const legacy=['medium','tough'].map((board,i)=>({board,rank:1,nickname:'Earlier',
+    target:{difficulty:board,elapsed_ms:i?76000:68000,moves:300}}));
+  const restored=restorePlacements(legacy);
+  assert.deepEqual(restored,legacy);
+  for(const change of legacy)assert.throws(()=>updatePlacements([],change),/Invalid target/);
+  const edited=updatePlacements(restored,{board:'easy',rank:2,nickname:'New',character:'smiley'});
+  assert.deepEqual(edited.slice(0,2),legacy);
+  assert.equal(updatePlacements(edited,{...legacy[0],nickname:null}).length,2);
+  assert.throws(()=>restorePlacements([{...legacy[1],target:{...legacy[1].target,elapsed_ms:76001}}]),/Invalid target/);
+});
 
 test('organiser access selects only the official game and loopback preview',()=>{
   for(const url of [game,game+'index.html',game+'?v=1#home']){
@@ -53,7 +78,7 @@ test('the verifier only receives a digest of edits, and invalid signatures fail 
     return Response.json({signature:'AAAA'});
   });
   const session=await unlockOrganiser('000123');
-  await assert.rejects(session.save({board:'medium',rank:1,nickname:'PrivateName',
+  await assert.rejects(session.save({board:'medium',rank:1,nickname:'PrivateName',character:'ufo',
     target:{difficulty:'medium',elapsed_ms:25000,moves:120}}),/Invalid placement/);
   assert.deepEqual(Object.keys(sent).sort(),['digest','token']);
   assert.match(sent.digest,/^[0-9a-f]{64}$/);

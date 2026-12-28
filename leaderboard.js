@@ -31,15 +31,17 @@ export function topPlayers(records,board='overall',placements=[]){
   const targets=[];
   for(const placement of placements){
     if(placement.board!==board)continue;
+    const player={nickname:placement.nickname,manual:true};
+    if(placement.character)player.character=placement.character;
     if(placement.target){
-      targets.push({...placement.target,nickname:placement.nickname,manual:true,
+      targets.push({...placement.target,...player,
         challenge:true,completed:false,slot:placement.rank});
       continue;
     }
     const id=playerId(placement);
     const original=best.get(id);
     reserved.set(placement.rank,{
-      ...original,nickname:placement.nickname,manual:true,
+      ...original,...player,
       difficulty:original?.difficulty??board
     });
     best.delete(id);

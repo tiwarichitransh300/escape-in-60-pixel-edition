@@ -5,7 +5,7 @@ import {readFile,writeFile,rename,unlink} from 'node:fs/promises';
 import {extname} from 'node:path';
 import {promisify} from 'node:util';
 import {createCipheriv,createDecipheriv,randomBytes,scrypt} from 'node:crypto';
-import {createSigner,updatePlacements} from './organiser.js';
+import {createSigner,restorePlacements,updatePlacements} from './organiser.js';
 
 const files=new Set(['index.html','style.css','main.js','game.js','maze.js','player.js',
   'audio.js','leaderboard.js','organiser.js','sounds/theme.wav','sounds/pickup.wav','sounds/escape.wav']);
@@ -94,7 +94,7 @@ export function createGameServer(vault,{signer=createSigner,storeVault}={}){
       if(path==='/organiser/lock'){lock();return send(200)}
       if(path!=='/organiser/save')return send(404);
       if(!Array.isArray(body.entries)||body.entries.length>40)return send(400);
-      const entries=body.entries.reduce(updatePlacements,[]);
+      const entries=restorePlacements(body.entries);
       const signed=await session.sign(updatePlacements(entries,body.change));
       return send(200,signed);
     }catch{return send(400)}
